@@ -27,6 +27,7 @@ import requests
 import yaml
 
 import indicators as ind
+from binance_symbols import BINANCE
 from exchanges import ExchangeError, make_exchange
 
 KST = timezone(timedelta(hours=9))
@@ -227,25 +228,35 @@ def console_report(res, top_k):
 TREND_ICON = {"정배열": "🟢", "혼조": "🟡", "역배열": "🔴"}
 
 
-def chart_link(exchange, symbol, base, target="tradingview"):
+def chart_link(exchange, symbol, base, target="binance"):
     """
-    코인 이름에 걸 링크
-      tradingview: TradingView 무기한 선물 차트 (예: OKX:SOLUSDT.P)
+    코인 이름에 걸 링크. (url, 표시용 꼬리표) 반환
+      binance:     TradingView 바이낸스 무기한 선물 차트 (예: BINANCE:1000PEPEUSDT.P)
+                   바이낸스에 없는 코인은 거래 중인 거래소 차트로 대체
+      tradingview: TradingView 거래 중인 거래소 무기한 선물 차트 (예: OKX:SOLUSDT.P)
       exchange:    거래소 선물 거래 화면
     """
     ex = exchange.lower()
-    if target == "tradingview":
-        tv_ex = {"okx": "OKX", "bybit": "BYBIT"}.get(ex)
-        if tv_ex:
-            return f"https://www.tradingview.com/chart/?symbol={tv_ex}%3A{base}USDT.P"
+    tv = "https://www.tradingview.com/chart/?symbol={}%3A{}.P"
+    tv_ex = {"okx": "OKX", "bybit": "BYBIT"}.get(ex)
+    if target == "binance":
+        bsym = BINANCE.resolve(base)
+        if bsym:
+            return tv.format("BINANCE", bsym), ""
+        target = "tradingview"
+        tag = f" ({exchange.upper()})"
+    else:
+        tag = ""
+    if target == "tradingview" and tv_ex:
+        return tv.format(tv_ex, f"{base}USDT"), tag
     if ex == "okx":
-        return f"https://www.okx.com/trade-swap/{symbol.lower()}"
+        return f"https://www.okx.com/trade-swap/{symbol.lower()}", tag
     if ex == "bybit":
-        return f"https://www.bybit.com/trade/usdt/{symbol}"
-    return ""
+        return f"https://www.bybit.com/trade/usdt/{symbol}", tag
+    return "", ""
 
 
-def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingview", prev_rank=None):
+def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance", prev_rank=None):
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
@@ -261,8 +272,8 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingv
     blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
         name = html.escape(r.base)
-        url = chart_link(res["exchange"], r.symbol, r.base, link_target)
-        name = f'<a href="{url}">{name}</a>' if url else name
+        url, tag = chart_link(res["exchange"], r.symbol, r.base, link_target)
+        name = (f'<a href="{url}">{name}</a>' if url else name) + html.escape(tag)
         prev = (prev_rank or {}).get(r.base)
         if r.base in new_set:
             new = " 🆕"
@@ -409,7 +420,7 @@ def scan_and_notify(ex, cfg, prev_list):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
             if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005),
-                                               tg.get("link", "tradingview"), prev_rank)):
+                                               tg.get("link", "binance"), prev_rank)):
                 # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
                 raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
             log("텔레그램 전송 완료")

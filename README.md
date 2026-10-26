@@ -119,7 +119,9 @@ BTC 24h +1.2% · 4h -0.3% · 🟡혼조
     BTC대비 +4.4% · OI +11% · 거래량 1.4배 · 펀딩 +0.061%🔥
 ```
 
-- 코인 이름을 누르면 **TradingView 무기한 선물 차트**(예: `OKX:SOLUSDT.P`)가 열립니다. 거래소 화면으로 바꾸려면 config.yaml의 `link: exchange`.
+- 코인 이름을 누르면 **TradingView 바이낸스 무기한 선물 차트**(예: `BINANCE:SOLUSDT.P`)가 열립니다. 바이낸스에서 단위가 다른 코인은 자동 변환(OKX `PEPE` → 바이낸스 `1000PEPE`)하고, 바이낸스에 없는 코인은 이름 옆에 `(OKX)`가 붙고 OKX 차트로 열립니다.
+  - 계산(점수·OI·펀딩)은 모두 OKX 데이터이고, 바이낸스는 차트 링크에만 씁니다.
+  - 링크 대상 변경: config.yaml의 `link:` → `tradingview`(OKX 차트) / `exchange`(OKX 거래 화면)
 - **시장 줄**: 스캔한 전체 종목의 EMA200 배열 분포. 정배열이 적으면 알트 전반이 약한 장입니다.
 - **🟢정배열 / 🟡혼조 / 🔴역배열**: 15m·1h·4h EMA200 배열 상태
 - **기울기 n/3**: HMA233·VWMA100·ZLSMA89 중 상승 중인 개수
@@ -186,6 +188,7 @@ python scanner.py --test-telegram # 텔레그램 연결만 확인
 .github/workflows/scan.yml  GitHub Actions 실행 설정
 scanner.py                  실행 파일 (스캔·점수·알림·기록)
 exchanges.py                거래소 어댑터 (OKX, Bybit)
+binance_symbols.py          바이낸스 상장 목록 (차트 링크 변환용)
 indicators.py               지표 (EMA, HMA, VWMA, ZLSMA 등)
 config.yaml                 설정
 data/                       실행 결과 (Actions가 자동 커밋)
