@@ -362,6 +362,28 @@ def seconds_until_next(interval_min, delay_s):
     return max(1, nxt - now)
 
 
+def prev_from_log(path_tpl, now, top_k):
+    """직전 기록(state)이 없을 때 스캔 기록 CSV에서 마지막 스캔의 상위 순위를 복원"""
+    if not path_tpl:
+        return None
+    for d in (now, now - timedelta(days=1)):
+        path = d.strftime(path_tpl)
+        if not os.path.exists(path):
+            continue
+        try:
+            df = pd.read_csv(path)
+            last = df[df["scan_time"] == df["scan_time"].max()]
+            if "passed" in last:
+                last = last[last["passed"].astype(str).str.lower() == "true"]
+            top = list(last.sort_values("rank")["base"].head(top_k))
+            if top:
+                log(f"직전 기록 없음 → 스캔 기록({df['scan_time'].max()})의 순위로 비교")
+                return top
+        except Exception as e:
+            log(f"스캔 기록에서 직전 순위를 읽지 못함: {e}")
+    return None
+
+
 def scan_and_notify(ex, cfg, prev_list):
     """스캔 1회 + 기록 + 알림. 이번 상위 목록(순위 순서 리스트)을 돌려줌"""
     sc, tg = cfg["scan"], cfg["telegram"]
@@ -369,6 +391,8 @@ def scan_and_notify(ex, cfg, prev_list):
     log(f"{ex.name.upper()} 스캔 시작...")
     res = run_scan(ex, cfg)
     console_report(res, top_k)
+    if prev_list is None:  # 기록이 지워졌어도 직전 스캔과 비교할 수 있게
+        prev_list = prev_from_log(cfg.get("log_csv"), res["time"], top_k)
     append_csv(cfg.get("log_csv"), res)
 
     cur_list = list(res["df"][res["df"]["passed"]].head(top_k)["base"])
