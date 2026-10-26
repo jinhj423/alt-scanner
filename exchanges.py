@@ -193,10 +193,36 @@ class OKX(BaseExchange):
     def symbol_for(self, base):
         return f"{base}-USDT-SWAP"
 
+    def _crypto_only(self):
+        """
+        OKX 무기한에는 주식·원자재 등 코인이 아닌 상품도 섞여 있음.
+        종목 정보(instruments)에 분류 필드가 있으면 BTC와 같은 분류만 남김.
+        반환: 남길 instId 집합 (분류 필드가 없으면 None = 전부 허용)
+        """
+        try:
+            inst = self._req("/api/v5/public/instruments", {"instType": "SWAP"})
+        except ExchangeError as e:
+            print(f"[경고] OKX 종목 정보 조회 실패 → 코인 외 상품 필터 생략: {e}")
+            return None
+        cat = {i["instId"]: i.get("instCategory") for i in inst}
+        btc_cat = cat.get("BTC-USDT-SWAP")
+        if not btc_cat:
+            return None
+        keep = {k for k, v in cat.items() if v == btc_cat}
+        others = sorted(k.split("-")[0] for k, v in cat.items()
+                        if v != btc_cat and k.endswith("-USDT-SWAP"))
+        if others:
+            print(f"[정보] 코인 외 상품 {len(others)}개 제외 (분류 {btc_cat} 외): "
+                  + ", ".join(others[:15]) + (" ..." if len(others) > 15 else ""))
+        return keep
+
     def tickers(self):
         data = self._req("/api/v5/market/tickers", {"instType": "SWAP"})
+        keep = self._crypto_only()
         rows = []
         for t in data:
+            if keep is not None and t["instId"] not in keep:
+                continue
             inst = t["instId"]
             if not inst.endswith("-USDT-SWAP"):
                 continue

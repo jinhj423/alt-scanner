@@ -235,11 +235,24 @@ def telegram_text(res, top_k, new_set):
     return head + "<pre>" + "\n".join(lines) + "</pre>" + foot
 
 
+TG_HINTS = {
+    "chat not found": "채팅 ID가 틀렸거나 봇이 그 채널/그룹에 없음 (비공개 채널은 -100으로 시작하는 숫자)",
+    "not a member": "봇이 채널에 추가되지 않음 → 채널 관리자로 봇 추가",
+    "not enough rights": "봇에 메시지 게시 권한이 없음 → 채널 관리자 권한에서 '메시지 게시' 켜기",
+    "unauthorized": "봇 토큰이 틀림 → TELEGRAM_BOT_TOKEN 시크릿 확인",
+    "can't parse entities": "메시지 형식 오류 (스캐너 버그) → 로그를 Claude에게 전달",
+}
+LAST_TG_ERROR = ""
+
+
 def send_telegram(cfg, text, chat_id=None):
+    global LAST_TG_ERROR
     tg = cfg["telegram"]
     chat = chat_id or tg.get("chat_id")
     if not tg.get("bot_token") or not chat:
-        log("텔레그램 설정(bot_token/chat_id)이 비어 있어 전송하지 않았습니다.")
+        LAST_TG_ERROR = ("봇 토큰 또는 채팅 ID가 비어 있음 → GitHub Secrets의 "
+                         "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 이름과 값 확인")
+        log("텔레그램 전송 안 함: " + LAST_TG_ERROR)
         return False
     payload = {"chat_id": chat, "text": text, "parse_mode": "HTML",
                "disable_web_page_preview": True}
@@ -248,13 +261,18 @@ def send_telegram(cfg, text, chat_id=None):
     try:
         r = requests.post(f"https://api.telegram.org/bot{tg['bot_token']}/sendMessage",
                           json=payload, timeout=10)
-        if not r.ok:
-            log(f"텔레그램 전송 실패: {r.status_code} {r.text[:200]}")
-            return False
-        return True
+        if r.ok:
+            return True
+        try:
+            desc = r.json().get("description", r.text[:200])
+        except ValueError:
+            desc = r.text[:200]
+        hint = next((h for k, h in TG_HINTS.items() if k in desc.lower()), "")
+        LAST_TG_ERROR = f"{r.status_code} {desc}" + (f" | 원인: {hint}" if hint else "")
     except requests.RequestException as e:
-        log(f"텔레그램 전송 실패: {e}")
-        return False
+        LAST_TG_ERROR = f"네트워크 오류: {e}"
+    log("텔레그램 전송 실패: " + LAST_TG_ERROR)
+    return False
 
 
 def notify_error(cfg, err):
@@ -314,8 +332,10 @@ def scan_and_notify(ex, cfg, prev_set):
     if tg.get("enabled"):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
-            if send_telegram(cfg, telegram_text(res, top_k, new_set)):
-                log("텔레그램 전송 완료")
+            if not send_telegram(cfg, telegram_text(res, top_k, new_set)):
+                # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
+                raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
+            log("텔레그램 전송 완료")
         else:
             log("상위 목록 변동 없음 → 알림 생략 (mode: changes)")
     return cur_set, res["exchange"]
