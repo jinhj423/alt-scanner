@@ -39,6 +39,7 @@ telegram:
   enabled: true
   mode: changes        # changes = 상위권에 신규 종목이 들어올 때만 / always = 매번
   thread_id:           # 채널은 비워두기 (그룹 토픽에 보낼 때만 사용)
+  link: tradingview    # 코인 이름 링크: tradingview = TradingView 무기한 선물 차트 / exchange = 거래소 선물 화면
   # bot_token, chat_id, error_chat_id 는 GitHub Secrets로 넣음
   #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_ERROR_CHAT_ID(선택)
 

@@ -227,8 +227,17 @@ def console_report(res, top_k):
 TREND_ICON = {"정배열": "🟢", "혼조": "🟡", "역배열": "🔴"}
 
 
-def trade_link(exchange, symbol):
+def chart_link(exchange, symbol, base, target="tradingview"):
+    """
+    코인 이름에 걸 링크
+      tradingview: TradingView 무기한 선물 차트 (예: OKX:SOLUSDT.P)
+      exchange:    거래소 선물 거래 화면
+    """
     ex = exchange.lower()
+    if target == "tradingview":
+        tv_ex = {"okx": "OKX", "bybit": "BYBIT"}.get(ex)
+        if tv_ex:
+            return f"https://www.tradingview.com/chart/?symbol={tv_ex}%3A{base}USDT.P"
     if ex == "okx":
         return f"https://www.okx.com/trade-swap/{symbol.lower()}"
     if ex == "bybit":
@@ -236,7 +245,7 @@ def trade_link(exchange, symbol):
     return ""
 
 
-def telegram_text(res, top_k, new_set, funding_hot=0.0005):
+def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingview"):
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
@@ -252,7 +261,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005):
     blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
         name = html.escape(r.base)
-        url = trade_link(res["exchange"], r.symbol)
+        url = chart_link(res["exchange"], r.symbol, r.base, link_target)
         name = f'<a href="{url}">{name}</a>' if url else name
         new = " 🆕" if r.base in new_set else ""
         fund = fmt_pct(r.funding, 3)
@@ -367,7 +376,8 @@ def scan_and_notify(ex, cfg, prev_set):
     if tg.get("enabled"):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
-            if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005))):
+            if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005),
+                                               tg.get("link", "tradingview"))):
                 # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
                 raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
             log("텔레그램 전송 완료")
