@@ -1,0 +1,53 @@
+name: alt-scan
+
+# cron-job.org가 매시간 GitHub API로 이 workflow를 호출합니다 (workflow_dispatch).
+# Actions 탭의 "Run workflow" 버튼으로 수동 실행도 가능합니다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # data/ 폴더(직전 목록·스캔 기록)를 커밋하기 위해 필요
+
+# 이전 실행이 끝나기 전에 다음 호출이 오면 기다렸다가 순서대로 실행
+concurrency:
+  group: alt-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_ERROR_CHAT_ID: ${{ secrets.TELEGRAM_ERROR_CHAT_ID }}
+          TZ: Asia/Seoul
+        run: python scanner.py --once
+
+      - name: Save state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git commit -m "scan $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git push && exit 0
+            git pull --rebase
+          done
+          exit 1

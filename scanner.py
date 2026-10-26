@@ -1,0 +1,376 @@
+"""
+알트코인 상승 후보 스캐너 (선물, 공개 데이터 전용 / 주문 기능 없음)
+
+사용법
+  python scanner.py --once            # 한 번 스캔 + 알림 후 종료 (GitHub Actions가 쓰는 방식)
+  python scanner.py                   # PC에서 계속 켜두고 주기적으로 스캔
+  python scanner.py --test-telegram   # 텔레그램 연결 테스트
+  python scanner.py --config my.yaml  # 다른 설정 파일 사용
+
+직전 상위 목록은 state 파일(기본 data/state.json)에 저장되어
+1회 실행을 반복해도 '신규 진입' 비교가 이어집니다.
+"""
+import argparse
+import csv
+import html
+import json
+import math
+import os
+import sys
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+import requests
+import yaml
+
+import indicators as ind
+from exchanges import ExchangeError, make_exchange
+
+KST = timezone(timedelta(hours=9))
+BARS = 500  # 타임프레임별 캔들 수 (EMA200 워밍업 포함)
+
+try:  # 윈도우 콘솔 한글 깨짐 방지
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+
+def log(msg):
+    print(f"[{datetime.now(KST):%m-%d %H:%M:%S}] {msg}", flush=True)
+
+
+def load_config(path):
+    with open(path, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    tg = cfg.setdefault("telegram", {})
+    tg["bot_token"] = os.environ.get("TELEGRAM_BOT_TOKEN") or tg.get("bot_token") or ""
+    tg["chat_id"] = os.environ.get("TELEGRAM_CHAT_ID") or tg.get("chat_id") or ""
+    tg["error_chat_id"] = os.environ.get("TELEGRAM_ERROR_CHAT_ID") or tg.get("error_chat_id") or ""
+    return cfg
+
+
+def load_state(path):
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        log(f"상태 파일을 읽지 못해 새로 시작합니다: {e}")
+        return None
+
+
+def save_state(path, exchange, top):
+    if not path:
+        return
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"exchange": exchange, "top": top,
+                   "updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S KST")},
+                  f, ensure_ascii=False, indent=2)
+
+
+# ------------------------------------------------------------------ 종목 분석
+def analyze(ex, symbol, with_extras=True):
+    df15 = ex.klines(symbol, "15m", BARS)
+    df1h = ex.klines(symbol, "1h", BARS)
+    df4h = ex.klines(symbol, "4h", BARS)
+    if len(df15) < 300 or len(df1h) < 210 or len(df4h) < 210:
+        raise ExchangeError(f"캔들 부족 (신규 상장 등): 15m={len(df15)} 1h={len(df1h)} 4h={len(df4h)}")
+
+    c1h = df1h["close"]
+    up, down = ind.slope_alignment(df15)
+    hi7d = df4h["high"].iloc[-42:].max()
+    r = dict(
+        symbol=symbol,
+        price=df15["close"].iloc[-1],
+        ret_4h=ind.ret(c1h, 4),
+        ret_24h=ind.ret(c1h, 24),
+        trend=ind.mtf_trend(df15["close"], c1h, df4h["close"]),
+        align_up=up,
+        align_down=down,
+        vol_ratio=ind.volume_ratio(df1h["turnover"]),
+        near_high=df15["close"].iloc[-1] / hi7d - 1 if hi7d > 0 else math.nan,
+        oi_4h=math.nan,
+        oi_24h=math.nan,
+        funding=math.nan,
+    )
+    if with_extras:
+        oi = ex.oi_history(symbol, 48)
+        if len(oi) >= 25:
+            r["oi_4h"] = oi.iloc[-1] / oi.iloc[-5] - 1
+            r["oi_24h"] = oi.iloc[-1] / oi.iloc[-25] - 1
+        r["funding"] = ex.funding(symbol)
+    return r
+
+
+def score(df, cfg):
+    w = cfg["weights"]
+    sc = cfg["scan"]
+    s = (
+        w["rs_24h"] * ind.pct_rank(df["rs_24h"])
+        + w["rs_4h"] * ind.pct_rank(df["rs_4h"])
+        + w["oi_24h"] * ind.pct_rank(df["oi_24h"])
+        + w["volume"] * ind.pct_rank(df["vol_ratio"])
+        + w["near_high"] * ind.pct_rank(df["near_high"])
+    )
+    total_w = sum(w.values())
+    s = s / total_w * 100
+
+    hot = sc["funding_hot"]
+    adj = pd.Series(0.0, index=df.index)
+    adj[df["funding"] >= hot] -= sc.get("funding_hot_penalty", 15)  # 롱 과밀
+    squeeze = (df["funding"] <= 0) & (df["ret_24h"] > 0)
+    adj[squeeze] += sc.get("squeeze_bonus", 5)  # 숏 연료 + 가격 상승
+    return (s + adj).clip(0, 100).round(1)
+
+
+def run_scan(ex, cfg):
+    t0 = time.time()
+    u = cfg["universe"]
+    tk = ex.tickers()
+    excl = set(x.upper() for x in u.get("exclude", []))
+    tk = tk[~tk["base"].str.upper().isin(excl | {"BTC"})]
+    tk = tk[tk["turnover24h"] >= u["min_turnover_usdt"]]
+    tk = tk.nlargest(u["top_n"], "turnover24h")
+    base_of = dict(zip(tk["symbol"], tk["base"]))
+
+    btc = analyze(ex, ex.symbol_for("BTC"), with_extras=False)
+
+    rows, errors = [], []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = {pool.submit(analyze, ex, sym): sym for sym in tk["symbol"]}
+        for f in as_completed(futs):
+            sym = futs[f]
+            try:
+                rows.append(f.result())
+            except Exception as e:
+                errors.append(f"{base_of.get(sym, sym)}: {e}")
+
+    if not rows:
+        raise ExchangeError("분석된 종목이 없습니다. 네트워크나 거래소 상태를 확인하세요.")
+
+    df = pd.DataFrame(rows)
+    df["base"] = df["symbol"].map(base_of)
+    df["turnover24h"] = df["symbol"].map(dict(zip(tk["symbol"], tk["turnover24h"])))
+    df["rs_4h"] = df["ret_4h"] - btc["ret_4h"]
+    df["rs_24h"] = df["ret_24h"] - btc["ret_24h"]
+    df["score"] = score(df, cfg)
+
+    sc = cfg["scan"]
+    passed = pd.Series(True, index=df.index)
+    if sc.get("require_trend", True):
+        passed &= df["trend"] == "정배열"
+    passed &= df["align_up"] >= sc.get("min_alignment", 0)
+    df["passed"] = passed
+    df = df.sort_values("score", ascending=False).reset_index(drop=True)
+
+    return dict(df=df, btc=btc, errors=errors, elapsed=time.time() - t0,
+                time=datetime.now(KST), exchange=ex.name.upper())
+
+
+# ------------------------------------------------------------------ 출력
+def fmt_pct(x, digits=1, sign=True):
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "-"
+    return f"{x * 100:+.{digits}f}%" if sign else f"{x * 100:.{digits}f}%"
+
+
+def fmt_x(x):
+    return "-" if x is None or math.isnan(x) else f"x{x:.1f}"
+
+
+def console_report(res, top_k):
+    df = res["df"]
+    btc = res["btc"]
+    print()
+    print(f"=== {res['exchange']} 알트 스캔 {res['time']:%Y-%m-%d %H:%M} KST "
+          f"({len(df)}종목, {res['elapsed']:.0f}초) ===")
+    print(f"BTC 24h {fmt_pct(btc['ret_24h'])} | 4h {fmt_pct(btc['ret_4h'])} | 배열 {btc['trend']}")
+    show = df[df["passed"]].head(top_k)
+    if show.empty:
+        print("\n조건(정배열·기울기 일치)을 통과한 종목이 없습니다. 점수 상위 5개만 참고로 표시합니다.")
+        show = df.head(5)
+    table = pd.DataFrame({
+        "#": range(1, len(show) + 1),
+        "coin": show["base"].values,
+        "score": show["score"].values,
+        "RS24h": [fmt_pct(x) for x in show["rs_24h"]],
+        "RS4h": [fmt_pct(x) for x in show["rs_4h"]],
+        "OI24h": [fmt_pct(x, 0) for x in show["oi_24h"]],
+        "fund": [fmt_pct(x, 3) for x in show["funding"]],
+        "vol": [fmt_x(x) for x in show["vol_ratio"]],
+        "7dHigh": [fmt_pct(x) for x in show["near_high"]],
+        "trend": ["UP" if t == "정배열" else "DOWN" if t == "역배열" else "MIX" for t in show["trend"]],
+        "align": [f"{u}/3" for u in show["align_up"]],
+    })
+    print(table.to_string(index=False))
+    if res["errors"]:
+        print(f"\n건너뛴 종목 {len(res['errors'])}개: " + "; ".join(res["errors"][:5])
+              + (" ..." if len(res["errors"]) > 5 else ""))
+    print()
+
+
+def telegram_text(res, top_k, new_set):
+    df = res["df"]
+    btc = res["btc"]
+    picks = df[df["passed"]].head(top_k)
+    head = (f"<b>알트 스캐너 | {res['exchange']} | {res['time']:%m/%d %H:%M}</b>\n"
+            f"BTC 24h {fmt_pct(btc['ret_24h'])} · {btc['trend']}\n")
+    if picks.empty:
+        return head + "\n조건 통과 종목 없음"
+    lines = [" # COIN    SC    RS   OI    FUND  VOL"]
+    for i, r in enumerate(picks.itertuples(), 1):
+        mark = "*" if r.base in new_set else " "
+        lines.append(f"{i:>2}{mark}{r.base[:7]:<7}{r.score:>3.0f}{fmt_pct(r.rs_24h):>7}"
+                     f"{fmt_pct(r.oi_24h, 0):>5}{fmt_pct(r.funding, 3):>8} {fmt_x(r.vol_ratio)}")
+    foot = "\n* 신규 진입 | SC=점수 RS=BTC대비24h OI=24h변화 VOL=평소대비 거래대금"
+    if new_set:
+        foot = f"\n신규: {', '.join(sorted(new_set))}" + foot
+    return head + "<pre>" + "\n".join(lines) + "</pre>" + foot
+
+
+def send_telegram(cfg, text, chat_id=None):
+    tg = cfg["telegram"]
+    chat = chat_id or tg.get("chat_id")
+    if not tg.get("bot_token") or not chat:
+        log("텔레그램 설정(bot_token/chat_id)이 비어 있어 전송하지 않았습니다.")
+        return False
+    payload = {"chat_id": chat, "text": text, "parse_mode": "HTML",
+               "disable_web_page_preview": True}
+    if tg.get("thread_id") and not chat_id:
+        payload["message_thread_id"] = int(tg["thread_id"])
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{tg['bot_token']}/sendMessage",
+                          json=payload, timeout=10)
+        if not r.ok:
+            log(f"텔레그램 전송 실패: {r.status_code} {r.text[:200]}")
+            return False
+        return True
+    except requests.RequestException as e:
+        log(f"텔레그램 전송 실패: {e}")
+        return False
+
+
+def notify_error(cfg, err):
+    """오류는 채널이 아니라 개인 채팅(error_chat_id)으로만 보냄"""
+    tg = cfg["telegram"]
+    if tg.get("error_chat_id"):
+        msg = (f"<b>알트 스캐너 오류</b>\n{datetime.now(KST):%m/%d %H:%M}\n"
+               f"{html.escape(str(err)[:500])}")
+        send_telegram(cfg, msg, chat_id=tg["error_chat_id"])
+
+
+def append_csv(path_tpl, res):
+    """path_tpl에 %Y-%m-%d 같은 날짜 형식을 쓰면 날짜별로 파일이 나뉨"""
+    if not path_tpl:
+        return
+    path = res["time"].strftime(path_tpl)
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    df = res["df"]
+    cols = ["base", "symbol", "score", "passed", "price", "rs_4h", "rs_24h", "oi_4h", "oi_24h",
+            "funding", "vol_ratio", "near_high", "trend", "align_up", "align_down", "turnover24h"]
+    out = df[cols].copy()
+    out.insert(0, "rank", range(1, len(out) + 1))
+    out.insert(0, "exchange", res["exchange"])
+    out.insert(0, "scan_time", res["time"].strftime("%Y-%m-%d %H:%M"))
+    new_file = not os.path.exists(path)
+    out.to_csv(path, mode="a", header=new_file, index=False, encoding="utf-8-sig",
+               quoting=csv.QUOTE_MINIMAL)
+
+
+# ------------------------------------------------------------------ 실행
+def seconds_until_next(interval_min, delay_s):
+    now = time.time()
+    step = interval_min * 60
+    nxt = (now // step + 1) * step + delay_s
+    return max(1, nxt - now)
+
+
+def scan_and_notify(ex, cfg, prev_set):
+    """스캔 1회 + 기록 + 알림. 이번 상위 목록(set)을 돌려줌"""
+    sc, tg = cfg["scan"], cfg["telegram"]
+    top_k = sc["top_k"]
+    log(f"{ex.name.upper()} 스캔 시작...")
+    res = run_scan(ex, cfg)
+    console_report(res, top_k)
+    append_csv(cfg.get("log_csv"), res)
+
+    cur_set = set(res["df"][res["df"]["passed"]].head(top_k)["base"])
+    first = prev_set is None
+    new_set = set() if first else cur_set - prev_set
+    if first:
+        log(f"직전 기록 없음 → 현재 목록을 기준으로 저장 ({len(cur_set)}개)")
+    else:
+        log(f"신규 진입: {', '.join(sorted(new_set)) or '없음'}")
+
+    if tg.get("enabled"):
+        mode = tg.get("mode", "changes")
+        if mode == "always" or first or new_set:
+            if send_telegram(cfg, telegram_text(res, top_k, new_set)):
+                log("텔레그램 전송 완료")
+        else:
+            log("상위 목록 변동 없음 → 알림 생략 (mode: changes)")
+    return cur_set, res["exchange"]
+
+
+def main():
+    ap = argparse.ArgumentParser(description="알트코인 상승 후보 스캐너")
+    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--once", action="store_true", help="한 번 스캔하고 종료")
+    ap.add_argument("--state", default=None, help="직전 상위 목록 저장 파일 (기본: 설정의 state_file)")
+    ap.add_argument("--test-telegram", action="store_true", help="텔레그램 테스트 메시지 전송")
+    args = ap.parse_args()
+
+    cfg = load_config(args.config)
+    if args.test_telegram:
+        ok = send_telegram(cfg, "알트 스캐너 연결 테스트입니다.")
+        log("텔레그램 테스트 " + ("성공" if ok else "실패"))
+        sys.exit(0 if ok else 1)
+
+    ex = make_exchange(cfg["exchange"])
+    state_path = args.state or cfg.get("state_file")
+    state = load_state(state_path)
+    prev_set = None
+    if state and state.get("exchange", "").lower() == ex.name:  # 거래소를 바꾸면 기준 초기화
+        prev_set = set(state.get("top", []))
+
+    while True:
+        try:
+            cur_set, exch = scan_and_notify(ex, cfg, prev_set)
+            save_state(state_path, exch, sorted(cur_set))
+            prev_set = cur_set
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:
+            log(f"스캔 실패: {e}")
+            if os.environ.get("SCANNER_DEBUG"):
+                traceback.print_exc()
+            notify_error(cfg, e)
+            if args.once:
+                sys.exit(1)  # GitHub Actions에서 실패로 표시
+
+        if args.once:
+            break
+        sc = cfg["scan"]
+        wait = seconds_until_next(sc["interval_minutes"], sc["delay_seconds"])
+        nxt = datetime.now(KST) + timedelta(seconds=wait)
+        log(f"다음 스캔 {nxt:%H:%M:%S} (Ctrl+C로 종료)")
+        try:
+            time.sleep(wait)
+        except KeyboardInterrupt:
+            break
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        log("종료합니다.")
