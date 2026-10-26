@@ -127,7 +127,15 @@ def score(df, cfg):
     adj[df["funding"] >= hot] -= sc.get("funding_hot_penalty", 15)  # 롱 과밀
     squeeze = (df["funding"] <= 0) & (df["ret_24h"] > 0)
     adj[squeeze] += sc.get("squeeze_bonus", 5)  # 숏 연료 + 가격 상승
-    return (s + adj).clip(0, 100).round(1)
+
+    # 추세·기울기는 '거르는 조건'이 아니라 점수 가감 (조건이 틀릴 수도 있으니)
+    tb = sc.get("trend_bonus", {"정배열": 10, "혼조": 0, "역배열": -10})
+    adj += df["trend"].map(tb).fillna(0)
+    adj += df["align_up"] * sc.get("align_bonus", 3)
+    # 가점까지 모두 받은 최댓값이 100점이 되도록 환산 (동점 100점이 몰리지 않게)
+    max_total = 100 + max(tb.values(), default=0) + 3 * sc.get("align_bonus", 3) \
+        + sc.get("squeeze_bonus", 5)
+    return ((s + adj).clip(lower=0) * 100 / max_total).round(1)
 
 
 def run_scan(ex, cfg):
@@ -164,7 +172,7 @@ def run_scan(ex, cfg):
 
     sc = cfg["scan"]
     passed = pd.Series(True, index=df.index)
-    if sc.get("require_trend", True):
+    if sc.get("require_trend", False):
         passed &= df["trend"] == "정배열"
     passed &= df["align_up"] >= sc.get("min_alignment", 0)
     df["passed"] = passed
@@ -216,23 +224,50 @@ def console_report(res, top_k):
     print()
 
 
-def telegram_text(res, top_k, new_set):
+TREND_ICON = {"정배열": "🟢", "혼조": "🟡", "역배열": "🔴"}
+
+
+def trade_link(exchange, symbol):
+    ex = exchange.lower()
+    if ex == "okx":
+        return f"https://www.okx.com/trade-swap/{symbol.lower()}"
+    if ex == "bybit":
+        return f"https://www.bybit.com/trade/usdt/{symbol}"
+    return ""
+
+
+def telegram_text(res, top_k, new_set, funding_hot=0.0005):
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
-    head = (f"<b>알트 스캐너 | {res['exchange']} | {res['time']:%m/%d %H:%M}</b>\n"
-            f"BTC 24h {fmt_pct(btc['ret_24h'])} · {btc['trend']}\n")
+    tc = df["trend"].value_counts()
+    head = (f"<b>📡 알트 스캐너</b> · {res['exchange']} · {res['time']:%m/%d %H:%M}\n"
+            f"BTC 24h {fmt_pct(btc['ret_24h'])} · 4h {fmt_pct(btc['ret_4h'])} · "
+            f"{TREND_ICON.get(btc['trend'], '')}{btc['trend']}\n"
+            f"시장 {len(df)}종목: 🟢정배열 {tc.get('정배열', 0)} · "
+            f"🟡혼조 {tc.get('혼조', 0)} · 🔴역배열 {tc.get('역배열', 0)}")
     if picks.empty:
-        return head + "\n조건 통과 종목 없음"
-    lines = [" # COIN    SC    RS   OI    FUND  VOL"]
+        return head + "\n\n조건을 통과한 종목이 없습니다."
+
+    blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
-        mark = "*" if r.base in new_set else " "
-        lines.append(f"{i:>2}{mark}{r.base[:7]:<7}{r.score:>3.0f}{fmt_pct(r.rs_24h):>7}"
-                     f"{fmt_pct(r.oi_24h, 0):>5}{fmt_pct(r.funding, 3):>8} {fmt_x(r.vol_ratio)}")
-    foot = "\n* 신규 진입 | SC=점수 RS=BTC대비24h OI=24h변화 VOL=평소대비 거래대금"
-    if new_set:
-        foot = f"\n신규: {', '.join(sorted(new_set))}" + foot
-    return head + "<pre>" + "\n".join(lines) + "</pre>" + foot
+        name = html.escape(r.base)
+        url = trade_link(res["exchange"], r.symbol)
+        name = f'<a href="{url}">{name}</a>' if url else name
+        new = " 🆕" if r.base in new_set else ""
+        fund = fmt_pct(r.funding, 3)
+        if r.funding == r.funding and r.funding >= funding_hot:
+            fund += "🔥"
+        vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
+        blocks.append(
+            f"<b>{i}. {name}</b>  {r.score:.0f}점 · {TREND_ICON.get(r.trend, '')}{r.trend}"
+            f" · 기울기 {r.align_up}/3{new}\n"
+            f"    BTC대비 {fmt_pct(r.rs_24h)} · OI {fmt_pct(r.oi_24h, 0)} · "
+            f"거래량 {vol} · 펀딩 {fund}"
+        )
+    foot = ("\n\n<i>🆕 새로 상위권 진입 · 🔥 펀딩 과열(롱 과밀)\n"
+            "BTC대비·OI = 24시간 기준 · 거래량 = 평소 대비 최근 4시간</i>")
+    return head + "\n\n" + "\n\n".join(blocks) + foot
 
 
 TG_HINTS = {
@@ -332,7 +367,7 @@ def scan_and_notify(ex, cfg, prev_set):
     if tg.get("enabled"):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
-            if not send_telegram(cfg, telegram_text(res, top_k, new_set)):
+            if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005))):
                 # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
                 raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
             log("텔레그램 전송 완료")
