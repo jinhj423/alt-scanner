@@ -245,7 +245,7 @@ def chart_link(exchange, symbol, base, target="tradingview"):
     return ""
 
 
-def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingview"):
+def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingview", prev_rank=None):
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
@@ -263,7 +263,13 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingv
         name = html.escape(r.base)
         url = chart_link(res["exchange"], r.symbol, r.base, link_target)
         name = f'<a href="{url}">{name}</a>' if url else name
-        new = " 🆕" if r.base in new_set else ""
+        prev = (prev_rank or {}).get(r.base)
+        if r.base in new_set:
+            new = " 🆕"
+        elif prev and prev != i:
+            new = f" ▲{prev - i}" if prev > i else f" ▼{i - prev}"
+        else:
+            new = ""
         fund = fmt_pct(r.funding, 3)
         if r.funding == r.funding and r.funding >= funding_hot:
             fund += "🔥"
@@ -274,7 +280,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="tradingv
             f"    BTC대비 {fmt_pct(r.rs_24h)} · OI {fmt_pct(r.oi_24h, 0)} · "
             f"거래량 {vol} · 펀딩 {fund}"
         )
-    foot = ("\n\n<i>🆕 새로 상위권 진입 · 🔥 펀딩 과열(롱 과밀)\n"
+    foot = ("\n\n<i>🆕 새로 진입 · ▲▼ 1시간 전 대비 순위 · 🔥 펀딩 과열(롱 과밀)\n"
             "BTC대비·OI = 24시간 기준 · 거래량 = 평소 대비 최근 4시간</i>")
     return head + "\n\n" + "\n\n".join(blocks) + foot
 
@@ -356,8 +362,8 @@ def seconds_until_next(interval_min, delay_s):
     return max(1, nxt - now)
 
 
-def scan_and_notify(ex, cfg, prev_set):
-    """스캔 1회 + 기록 + 알림. 이번 상위 목록(set)을 돌려줌"""
+def scan_and_notify(ex, cfg, prev_list):
+    """스캔 1회 + 기록 + 알림. 이번 상위 목록(순위 순서 리스트)을 돌려줌"""
     sc, tg = cfg["scan"], cfg["telegram"]
     top_k = sc["top_k"]
     log(f"{ex.name.upper()} 스캔 시작...")
@@ -365,9 +371,11 @@ def scan_and_notify(ex, cfg, prev_set):
     console_report(res, top_k)
     append_csv(cfg.get("log_csv"), res)
 
-    cur_set = set(res["df"][res["df"]["passed"]].head(top_k)["base"])
-    first = prev_set is None
-    new_set = set() if first else cur_set - prev_set
+    cur_list = list(res["df"][res["df"]["passed"]].head(top_k)["base"])
+    cur_set = set(cur_list)
+    first = prev_list is None
+    prev_rank = {} if first else {b: i for i, b in enumerate(prev_list, 1)}
+    new_set = set() if first else cur_set - set(prev_list)
     if first:
         log(f"직전 기록 없음 → 현재 목록을 기준으로 저장 ({len(cur_set)}개)")
     else:
@@ -377,13 +385,13 @@ def scan_and_notify(ex, cfg, prev_set):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
             if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005),
-                                               tg.get("link", "tradingview"))):
+                                               tg.get("link", "tradingview"), prev_rank)):
                 # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
                 raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
             log("텔레그램 전송 완료")
         else:
             log("상위 목록 변동 없음 → 알림 생략 (mode: changes)")
-    return cur_set, res["exchange"]
+    return cur_list, res["exchange"]
 
 
 def main():
@@ -403,15 +411,15 @@ def main():
     ex = make_exchange(cfg["exchange"])
     state_path = args.state or cfg.get("state_file")
     state = load_state(state_path)
-    prev_set = None
+    prev_list = None
     if state and state.get("exchange", "").lower() == ex.name:  # 거래소를 바꾸면 기준 초기화
-        prev_set = set(state.get("top", []))
+        prev_list = list(state.get("top", []))
 
     while True:
         try:
-            cur_set, exch = scan_and_notify(ex, cfg, prev_set)
-            save_state(state_path, exch, sorted(cur_set))
-            prev_set = cur_set
+            cur_list, exch = scan_and_notify(ex, cfg, prev_list)
+            save_state(state_path, exch, cur_list)
+            prev_list = cur_list
         except KeyboardInterrupt:
             raise
         except Exception as e:
