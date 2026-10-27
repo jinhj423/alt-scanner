@@ -1,16 +1,16 @@
 {
   "exchange": "OKX",
   "top": [
-    "DOOD",
     "BEAT",
-    "KAT",
+    "DOOD",
     "CHIP",
     "HUMA",
-    "ENA",
+    "KAT",
     "BCH",
     "XRP",
-    "STRK",
-    "DOGE"
+    "ENA",
+    "DOGE",
+    "ZEC"
   ],
-  "updated": "2026-10-27 14:01:50 KST"
+  "updated": "2026-10-27 15:01:58 KST"
 }
