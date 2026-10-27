@@ -1,16 +1,16 @@
 {
   "exchange": "OKX",
   "top": [
-    "BEAT",
     "HUMA",
-    "CAP",
+    "BEAT",
     "ZEC",
-    "BCH",
     "CHIP",
+    "CAP",
+    "BCH",
     "BNB",
     "XRP",
-    "HYPE",
-    "ETH"
+    "UNI",
+    "HYPE"
   ],
-  "updated": "2026-10-27 19:01:54 KST"
+  "updated": "2026-10-27 20:02:00 KST"
 }
