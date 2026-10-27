@@ -299,27 +299,37 @@ def chart_link(exchange, symbol, base, target="binance"):
     return "", ""
 
 
+def fmt_dist(x):
+    """타점 거리: 1% 미만은 소수 둘째 자리까지"""
+    if x != x:
+        return "-"
+    return fmt_pct(x, 2 if abs(x) < 0.01 else 1)
+
+
 def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance", prev_rank=None,
                   streak=None):
+    """
+    휴대폰에서 줄이 밀리지 않도록 한 줄을 짧게(한글 기준 약 16자 이내) 끊어서 구성
+    """
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
     tc = df["trend"].value_counts()
-    head = (f"<b>📡 알트 스캐너</b> · {res['exchange']} · {res['time']:%m/%d %H:%M}\n"
-            f"BTC 24h {fmt_pct(btc['ret_24h'])} · 4h {fmt_pct(btc['ret_4h'])} · "
-            f"{TREND_ICON.get(btc['trend'], '')}{btc['trend']}\n"
-            f"시장 {len(df)}종목: 🟢정배열 {tc.get('정배열', 0)} · "
-            f"🟡혼조 {tc.get('혼조', 0)} · 🔴역배열 {tc.get('역배열', 0)}")
+    head = (f"<b>📡 {res['exchange']} · {res['time']:%m/%d %H:%M}</b>\n"
+            f"BTC 24h {fmt_pct(btc['ret_24h'])} · 4h {fmt_pct(btc['ret_4h'])}"
+            f" · {TREND_ICON.get(btc['trend'], '')}{btc['trend']}\n"
+            f"시장 {len(df)}종목 🟢{tc.get('정배열', 0)} 🟡{tc.get('혼조', 0)} 🔴{tc.get('역배열', 0)}")
     if picks.empty:
         return head + "\n\n조건을 통과한 종목이 없습니다."
     sc = picks["setup"].value_counts()
-    head += "\n상위 셋업: " + " · ".join(f"{SETUP_ICON[k]}{k} {sc[k]}" for k in SETUP_ICON if sc.get(k))
+    head += "\n셋업 " + "  ".join(f"{SETUP_ICON[k]}{sc[k]}" for k in SETUP_ICON if sc.get(k))
 
     blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
         name = html.escape(r.base)
         url, tag = chart_link(res["exchange"], r.symbol, r.base, link_target)
         name = (f'<a href="{url}">{name}</a>' if url else name) + html.escape(tag)
+
         prev = (prev_rank or {}).get(r.base)
         if r.base in new_set:
             move = " 🆕"
@@ -327,33 +337,29 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
             move = f" ▲{prev - i}" if prev > i else f" ▼{i - prev}"
         else:
             move = ""
-        setup = f" · {SETUP_ICON.get(r.setup, '')}{r.setup}" if r.setup else ""
-
-        fund = fmt_pct(r.funding, 3)
-        if r.funding == r.funding and r.funding >= funding_hot:
-            fund += "🔥"
-        flow = f" {r.flow}" if r.flow else ""
-
-        if r.tgt_line and r.tgt_dist == r.tgt_dist:
-            tgt = f"타점 {r.tgt_line} {fmt_pct(r.tgt_dist, 2)}"
-        else:
-            tgt = "타점 -"
-        rsi = "-" if r.rsi_1h != r.rsi_1h else f"{r.rsi_1h:.0f}"
-        vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
         hrs = (streak or {}).get(r.base, 1)
         cont = f" · {hrs}h째" if hrs >= 2 else ""
 
-        blocks.append(
-            f"<b>{i}. {name}</b>  {r.score:.0f}점{setup}{move}\n"
-            f"    {TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · BTC대비 {fmt_pct(r.rs_24h)}"
-            f" · OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}\n"
-            f"    {tgt} · RSI {rsi} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}"
-            f" · 거래량 {vol}{cont}"
-        )
-    foot = ("\n\n<i>🎯타점 근접 ⏳눌림 대기 ⚠️과열 📉추세선 아래\n"
-            "타점 = 가장 가까운 15m EMA200·EMA50·HMA233까지 거리 · RSI = 1시간\n"
-            "손절 = 최근 12시간 저점까지 · n/3 = 상승 기울기 · Nh째 = 연속 상위권\n"
-            "🆕 새로 진입 · ▲▼ 1시간 전 대비 순위 · 🔥 펀딩 과열</i>")
+        setup = f"{SETUP_ICON.get(r.setup, '')}{r.setup} · " if r.setup else ""
+        rsi = "-" if r.rsi_1h != r.rsi_1h else f"{r.rsi_1h:.0f}"
+        vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
+        flow = f" {r.flow.replace(' ', '')}" if r.flow else ""
+        fund = fmt_pct(r.funding, 3)
+        if r.funding == r.funding and r.funding >= funding_hot:
+            fund += "🔥"
+        tgt = f"{r.tgt_line} {fmt_dist(r.tgt_dist)}" if r.tgt_line else "-"
+
+        blocks.append("\n".join([
+            f"<b>{i}. {name}</b>  {r.score:.0f}점{move}{cont}",
+            f"{setup}{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
+            f"BTC대비 {fmt_pct(r.rs_24h)} · 거래량 {vol}",
+            f"OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}",
+            f"타점 {tgt} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}",
+        ]))
+    foot = ("\n\n<i>🎯타점근접 ⏳눌림대기 ⚠️과열 📉선아래\n"
+            "타점: 15m EMA200·EMA50·HMA233\n"
+            "손절: 12h 저점 · n/3: 상승 기울기\n"
+            "Nh째: 연속 상위 · ▲▼: 1시간 전 대비</i>")
     return head + "\n\n" + "\n\n".join(blocks) + foot
 
 
