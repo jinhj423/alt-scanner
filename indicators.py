@@ -101,3 +101,41 @@ def volume_ratio(turnover_1h, recent=4, base=120):
 def pct_rank(s):
     """0~1 백분위 순위 (NaN은 중립 0.5)"""
     return s.rank(pct=True).fillna(0.5)
+
+
+def rsi(close, n=14):
+    """ta.rsi (Wilder RMA)"""
+    d = close.diff()
+    up = d.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+    dn = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    rs = up / dn.replace(0, np.nan)
+    return (100 - 100 / (1 + rs)).fillna(100)
+
+
+def atr(df, n=14):
+    """ta.atr (Wilder RMA of true range)"""
+    pc = df["close"].shift()
+    tr = pd.concat([df["high"] - df["low"], (df["high"] - pc).abs(), (df["low"] - pc).abs()],
+                   axis=1).max(axis=1)
+    return tr.ewm(alpha=1 / n, adjust=False).mean()
+
+
+def entry_distance(df15):
+    """
+    롱 타점선(15m EMA200 · EMA50 · HMA233)까지 거리
+      현재가 아래에 있는 선 중 가장 가까운 선 → (이름, 거리) 거리는 음수(%)
+      모든 선이 현재가 위에 있으면 가장 가까운 선 → (이름, 거리) 거리는 양수
+    """
+    c = df15["close"]
+    price = c.iloc[-1]
+    lines = {"EMA200": ema(c, 200).iloc[-1], "EMA50": ema(c, 50).iloc[-1],
+             "HMA233": hma(c, 233).iloc[-1]}
+    lines = {k: v for k, v in lines.items() if v == v and v > 0}
+    if not lines:
+        return "", math.nan
+    below = {k: v for k, v in lines.items() if v <= price}
+    if below:
+        k = max(below, key=below.get)   # 아래 선 중 가장 높은 것 = 가장 가까운 지지
+    else:
+        k = min(lines, key=lines.get)   # 전부 위 → 가장 낮은 것 = 가장 가까운 저항
+    return k, lines[k] / price - 1

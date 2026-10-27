@@ -10,7 +10,7 @@ universe:
   exclude: [USDC, FDUSD, TUSD, DAI, USDE, PAXG, XAUT]   # 스테이블·금 토큰 제외 (BTC는 기준이라 자동 제외)
 
 scan:
-  top_k: 10                # 표시·알림할 상위 종목 수
+  top_k: 7                 # 표시·알림할 상위 종목 수
   # --- 추세 조건: 기본은 '거르지 않고 점수에 반영' ---
   trend_bonus:             # 15m/1h/4h EMA200 배열에 따른 가감점
     정배열: 10
@@ -19,6 +19,12 @@ scan:
   align_bonus: 3           # HMA233·VWMA100·ZLSMA89 상승 기울기 1개당 가점 (최대 9)
   require_trend: false     # true로 바꾸면 정배열 종목만 후보 (엄격 모드)
   min_alignment: 0         # 상승 기울기 최소 개수 (0~3). 2로 올리면 엄격해짐
+  # --- 셋업 태그 (점수에는 영향 없음, 표시용) ---
+  setup:
+    near_pct: 0.5          # 타점선까지 0.5% 이내면 🎯타점 근접
+    rsi_hot: 75            # 1시간 RSI 이상이면 ⚠️과열
+    ext_atr_hot: 3.0       # 1h EMA20에서 ATR 3배 이상 떠 있으면 ⚠️과열
+    oi_flow_pct: 2.0       # OI 24h 변화가 ±2% 이상일 때만 신규 롱/숏 청산 등 표시
   # --- 펀딩비 ---
   funding_hot: 0.0005      # 펀딩비 0.05% 이상이면 롱 과밀로 감점
   funding_hot_penalty: 15

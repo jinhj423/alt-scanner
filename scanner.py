@@ -32,6 +32,7 @@ from exchanges import ExchangeError, make_exchange
 
 KST = timezone(timedelta(hours=9))
 BARS = 500  # 타임프레임별 캔들 수 (EMA200 워밍업 포함)
+STOP_LOOKBACK = 12  # 손절 기준 = 최근 12시간(1h봉) 최저가
 
 try:  # 윈도우 콘솔 한글 깨짐 방지
     sys.stdout.reconfigure(encoding="utf-8")
@@ -87,6 +88,10 @@ def analyze(ex, symbol, with_extras=True):
     c1h = df1h["close"]
     up, down = ind.slope_alignment(df15)
     hi7d = df4h["high"].iloc[-42:].max()
+    p1h = c1h.iloc[-1]          # 과열·손절은 1시간봉 기준으로 일관되게
+    atr1h = ind.atr(df1h).iloc[-1]
+    tgt_line, tgt_dist = ind.entry_distance(df15)
+    swing_low = df1h["low"].iloc[-STOP_LOOKBACK:].min()
     r = dict(
         symbol=symbol,
         price=df15["close"].iloc[-1],
@@ -100,6 +105,12 @@ def analyze(ex, symbol, with_extras=True):
         oi_4h=math.nan,
         oi_24h=math.nan,
         funding=math.nan,
+        rsi_1h=ind.rsi(c1h).iloc[-1],
+        ext_atr=(p1h - ind.ema(c1h, 20).iloc[-1]) / atr1h if atr1h > 0 else math.nan,
+        atr_pct=atr1h / p1h if p1h > 0 else math.nan,
+        stop_pct=max(0.0, 1 - swing_low / p1h) if p1h > 0 else math.nan,
+        tgt_line=tgt_line,
+        tgt_dist=tgt_dist,
     )
     if with_extras:
         oi = ex.oi_history(symbol, 48)
@@ -108,6 +119,35 @@ def analyze(ex, symbol, with_extras=True):
             r["oi_24h"] = oi.iloc[-1] / oi.iloc[-25] - 1
         r["funding"] = ex.funding(symbol)
     return r
+
+
+def flow_tag(ret, oi, th):
+    """가격·OI 24h 변화로 움직임의 성격 판단"""
+    if ret != ret or oi != oi:
+        return ""
+    if oi >= th:
+        return "신규 롱" if ret > 0 else "신규 숏"
+    if oi <= -th:
+        return "숏 청산" if ret > 0 else "롱 청산"
+    return ""
+
+
+def setup_tag(r, st):
+    """셋업 상태: 과열 > 추세선 아래 > 타점 근접 > 눌림 대기"""
+    if (r["rsi_1h"] >= st["rsi_hot"]) or (r["ext_atr"] == r["ext_atr"] and r["ext_atr"] >= st["ext_atr_hot"]):
+        return "과열"
+    d = r["tgt_dist"]
+    if d != d:
+        return ""
+    if d > 0:
+        return "추세선 아래"
+    if -d <= st["near_pct"] / 100:
+        return "타점 근접"
+    return "눌림 대기"
+
+
+SETUP_DEFAULT = {"near_pct": 0.5, "rsi_hot": 75, "ext_atr_hot": 3.0, "oi_flow_pct": 2.0}
+SETUP_ICON = {"타점 근접": "🎯", "눌림 대기": "⏳", "과열": "⚠️", "추세선 아래": "📉"}
 
 
 def score(df, cfg):
@@ -177,6 +217,9 @@ def run_scan(ex, cfg):
         passed &= df["trend"] == "정배열"
     passed &= df["align_up"] >= sc.get("min_alignment", 0)
     df["passed"] = passed
+    st = {**SETUP_DEFAULT, **(sc.get("setup") or {})}
+    df["flow"] = [flow_tag(a, b, st["oi_flow_pct"] / 100) for a, b in zip(df["ret_24h"], df["oi_24h"])]
+    df["setup"] = [setup_tag(r, st) for _, r in df.iterrows()]
     df = df.sort_values("score", ascending=False).reset_index(drop=True)
 
     return dict(df=df, btc=btc, errors=errors, elapsed=time.time() - t0,
@@ -256,7 +299,8 @@ def chart_link(exchange, symbol, base, target="binance"):
     return "", ""
 
 
-def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance", prev_rank=None):
+def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance", prev_rank=None,
+                  streak=None):
     df = res["df"]
     btc = res["btc"]
     picks = df[df["passed"]].head(top_k)
@@ -268,6 +312,8 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
             f"🟡혼조 {tc.get('혼조', 0)} · 🔴역배열 {tc.get('역배열', 0)}")
     if picks.empty:
         return head + "\n\n조건을 통과한 종목이 없습니다."
+    sc = picks["setup"].value_counts()
+    head += "\n상위 셋업: " + " · ".join(f"{SETUP_ICON[k]}{k} {sc[k]}" for k in SETUP_ICON if sc.get(k))
 
     blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
@@ -276,23 +322,38 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         name = (f'<a href="{url}">{name}</a>' if url else name) + html.escape(tag)
         prev = (prev_rank or {}).get(r.base)
         if r.base in new_set:
-            new = " 🆕"
+            move = " 🆕"
         elif prev and prev != i:
-            new = f" ▲{prev - i}" if prev > i else f" ▼{i - prev}"
+            move = f" ▲{prev - i}" if prev > i else f" ▼{i - prev}"
         else:
-            new = ""
+            move = ""
+        setup = f" · {SETUP_ICON.get(r.setup, '')}{r.setup}" if r.setup else ""
+
         fund = fmt_pct(r.funding, 3)
         if r.funding == r.funding and r.funding >= funding_hot:
             fund += "🔥"
+        flow = f" {r.flow}" if r.flow else ""
+
+        if r.tgt_line and r.tgt_dist == r.tgt_dist:
+            tgt = f"타점 {r.tgt_line} {fmt_pct(r.tgt_dist, 2)}"
+        else:
+            tgt = "타점 -"
+        rsi = "-" if r.rsi_1h != r.rsi_1h else f"{r.rsi_1h:.0f}"
         vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
+        hrs = (streak or {}).get(r.base, 1)
+        cont = f" · {hrs}h째" if hrs >= 2 else ""
+
         blocks.append(
-            f"<b>{i}. {name}</b>  {r.score:.0f}점 · {TREND_ICON.get(r.trend, '')}{r.trend}"
-            f" · 기울기 {r.align_up}/3{new}\n"
-            f"    BTC대비 {fmt_pct(r.rs_24h)} · OI {fmt_pct(r.oi_24h, 0)} · "
-            f"거래량 {vol} · 펀딩 {fund}"
+            f"<b>{i}. {name}</b>  {r.score:.0f}점{setup}{move}\n"
+            f"    {TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · BTC대비 {fmt_pct(r.rs_24h)}"
+            f" · OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}\n"
+            f"    {tgt} · RSI {rsi} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}"
+            f" · 거래량 {vol}{cont}"
         )
-    foot = ("\n\n<i>🆕 새로 진입 · ▲▼ 1시간 전 대비 순위 · 🔥 펀딩 과열(롱 과밀)\n"
-            "BTC대비·OI = 24시간 기준 · 거래량 = 평소 대비 최근 4시간</i>")
+    foot = ("\n\n<i>🎯타점 근접 ⏳눌림 대기 ⚠️과열 📉추세선 아래\n"
+            "타점 = 가장 가까운 15m EMA200·EMA50·HMA233까지 거리 · RSI = 1시간\n"
+            "손절 = 최근 12시간 저점까지 · n/3 = 상승 기울기 · Nh째 = 연속 상위권\n"
+            "🆕 새로 진입 · ▲▼ 1시간 전 대비 순위 · 🔥 펀딩 과열</i>")
     return head + "\n\n" + "\n\n".join(blocks) + foot
 
 
@@ -355,14 +416,23 @@ def append_csv(path_tpl, res):
         os.makedirs(d, exist_ok=True)
     df = res["df"]
     cols = ["base", "symbol", "score", "passed", "price", "rs_4h", "rs_24h", "oi_4h", "oi_24h",
-            "funding", "vol_ratio", "near_high", "trend", "align_up", "align_down", "turnover24h"]
+            "funding", "vol_ratio", "near_high", "trend", "align_up", "align_down", "turnover24h",
+            "setup", "flow", "tgt_line", "tgt_dist", "rsi_1h", "ext_atr", "atr_pct", "stop_pct"]
     out = df[cols].copy()
     out.insert(0, "rank", range(1, len(out) + 1))
     out.insert(0, "exchange", res["exchange"])
     out.insert(0, "scan_time", res["time"].strftime("%Y-%m-%d %H:%M"))
-    new_file = not os.path.exists(path)
-    out.to_csv(path, mode="a", header=new_file, index=False, encoding="utf-8-sig",
-               quoting=csv.QUOTE_MINIMAL)
+    if os.path.exists(path):
+        with open(path, encoding="utf-8-sig") as f:
+            old_cols = f.readline().strip().split(",")
+        if old_cols != list(out.columns):  # 열이 추가된 경우 기존 파일과 합쳐서 다시 씀
+            merged = pd.concat([pd.read_csv(path), out], ignore_index=True)
+            merged.to_csv(path, index=False, encoding="utf-8-sig", quoting=csv.QUOTE_MINIMAL)
+            return
+        out.to_csv(path, mode="a", header=False, index=False, encoding="utf-8-sig",
+                   quoting=csv.QUOTE_MINIMAL)
+    else:
+        out.to_csv(path, index=False, encoding="utf-8-sig", quoting=csv.QUOTE_MINIMAL)
 
 
 # ------------------------------------------------------------------ 실행
@@ -371,6 +441,43 @@ def seconds_until_next(interval_min, delay_s):
     step = interval_min * 60
     nxt = (now // step + 1) * step + delay_s
     return max(1, nxt - now)
+
+
+def hourly_tops(path_tpl, now, top_k, days=2):
+    """스캔 기록에서 시간대별(정시 단위) 상위 목록. {"YYYY-MM-DD HH": set(...)}"""
+    out = {}
+    if not path_tpl:
+        return out
+    for i in range(days):
+        path = (now - timedelta(days=i)).strftime(path_tpl)
+        if not os.path.exists(path):
+            continue
+        try:
+            df = pd.read_csv(path)
+        except Exception as e:
+            log(f"스캔 기록을 읽지 못함 ({path}): {e}")
+            continue
+        if "passed" in df:
+            df = df[df["passed"].astype(str).str.lower() == "true"]
+        for t, g in df.groupby("scan_time"):
+            hour = str(t)[:13]
+            top = set(g.sort_values("rank")["base"].head(top_k))
+            if hour not in out or str(t) > out[hour][0]:
+                out[hour] = (str(t), top)
+    return {h: v[1] for h, v in out.items()}
+
+
+def streak_hours(hist, now, coins):
+    """이번 포함, 정시마다 연속으로 상위권에 있었던 시간 수"""
+    res = {}
+    base = now.replace(minute=0, second=0, microsecond=0)
+    for c in coins:
+        n, h = 1, base - timedelta(hours=1)
+        while hist.get(h.strftime("%Y-%m-%d %H"), set()) and c in hist[h.strftime("%Y-%m-%d %H")]:
+            n += 1
+            h -= timedelta(hours=1)
+        res[c] = n
+    return res
 
 
 def prev_from_log(path_tpl, now, top_k):
@@ -404,6 +511,8 @@ def scan_and_notify(ex, cfg, prev_list):
     console_report(res, top_k)
     if prev_list is None:  # 기록이 지워졌어도 직전 스캔과 비교할 수 있게
         prev_list = prev_from_log(cfg.get("log_csv"), res["time"], top_k)
+    top_now = list(res["df"][res["df"]["passed"]].head(top_k)["base"])
+    streak = streak_hours(hourly_tops(cfg.get("log_csv"), res["time"], top_k), res["time"], top_now)
     append_csv(cfg.get("log_csv"), res)
 
     cur_list = list(res["df"][res["df"]["passed"]].head(top_k)["base"])
@@ -420,7 +529,7 @@ def scan_and_notify(ex, cfg, prev_list):
         mode = tg.get("mode", "changes")
         if mode == "always" or first or new_set:
             if not send_telegram(cfg, telegram_text(res, top_k, new_set, sc.get("funding_hot", 0.0005),
-                                               tg.get("link", "binance"), prev_rank)):
+                                               tg.get("link", "binance"), prev_rank, streak)):
                 # 실패를 숨기지 않고 실행 자체를 실패로 표시 (상태도 저장 안 해서 다음 실행에 재전송)
                 raise RuntimeError("텔레그램 전송 실패: " + LAST_TG_ERROR)
             log("텔레그램 전송 완료")
