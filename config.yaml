@@ -20,7 +20,7 @@ scan:
   require_trend: false     # true로 바꾸면 정배열 종목만 후보 (엄격 모드)
   min_alignment: 0         # 상승 기울기 최소 개수 (0~3). 2로 올리면 엄격해짐
   # --- 타점선 기준 차트 ---
-  line_source: binance     # binance = 바이낸스 15분봉으로 타점선 계산(막히면 바이낸스 현물→OKX 순으로 대체) / okx
+  line_source: okx         # okx = OKX 15분봉으로 타점선 계산 / binance = 바이낸스 15분봉(막히면 바이낸스 현물→OKX 순으로 대체)
   # --- 셋업 태그 (점수에는 영향 없음, 표시용) ---
   setup:
     near_pct: 0.5          # 타점선까지 0.5% 이내면 🎯타점 근접

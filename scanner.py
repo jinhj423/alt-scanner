@@ -35,7 +35,7 @@ KST = timezone(timedelta(hours=9))
 BARS = 500  # 1h·4h 캔들 수 (EMA200 워밍업 포함)
 BARS_15M = 900  # 15m는 타점선(EMA200)이 TradingView 값과 맞도록 더 길게
 CHART_INTERVAL = 15  # 차트 링크를 열 때 시간봉(분). config telegram.chart_interval로 변경
-LINE_SOURCE = "binance"  # 타점선 계산 기준: binance(가능하면 바이낸스 차트) / okx. config scan.line_source
+LINE_SOURCE = "okx"  # 타점선 계산 기준: binance(가능하면 바이낸스 차트) / okx. config scan.line_source
 STOP_LOOKBACK = 12  # 손절 기준 = 최근 12시간(1h봉) 최저가
 
 try:  # 윈도우 콘솔 한글 깨짐 방지
@@ -366,7 +366,8 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         chart_src = "BINANCE" if (link_target == "binance" and not tag) else res["exchange"].upper()
         src_mark = {"BINANCE_SPOT": "(B현물)", "OKX": "(OKX)", "BYBIT": "(BYBIT)", "BINANCE": "(B)"}
         src = getattr(r, "tgt_src", "") or ""
-        tgt_label = "타점" + (src_mark.get(src, "") if src and src != chart_src else "")
+        show_src = LINE_SOURCE == "binance" and src and src != chart_src
+        tgt_label = "타점" + (src_mark.get(src, "") if show_src else "")
 
         blocks.append("\n".join([
             f"<b>{i}. {name}</b>  {r.score:.0f}점{move}{cont}",
