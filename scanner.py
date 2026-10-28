@@ -31,7 +31,9 @@ from binance_symbols import BINANCE
 from exchanges import ExchangeError, make_exchange
 
 KST = timezone(timedelta(hours=9))
-BARS = 500  # 타임프레임별 캔들 수 (EMA200 워밍업 포함)
+BARS = 500  # 1h·4h 캔들 수 (EMA200 워밍업 포함)
+BARS_15M = 900  # 15m는 타점선(EMA200)이 TradingView 값과 맞도록 더 길게
+CHART_INTERVAL = 15  # 차트 링크를 열 때 시간봉(분). config telegram.chart_interval로 변경
 STOP_LOOKBACK = 12  # 손절 기준 = 최근 12시간(1h봉) 최저가
 
 try:  # 윈도우 콘솔 한글 깨짐 방지
@@ -79,7 +81,7 @@ def save_state(path, exchange, top):
 
 # ------------------------------------------------------------------ 종목 분석
 def analyze(ex, symbol, with_extras=True):
-    df15 = ex.klines(symbol, "15m", BARS)
+    df15 = ex.klines(symbol, "15m", BARS_15M)
     df1h = ex.klines(symbol, "1h", BARS)
     df4h = ex.klines(symbol, "4h", BARS)
     if len(df15) < 300 or len(df1h) < 210 or len(df4h) < 210:
@@ -280,7 +282,7 @@ def chart_link(exchange, symbol, base, target="binance"):
       exchange:    거래소 선물 거래 화면
     """
     ex = exchange.lower()
-    tv = "https://www.tradingview.com/chart/?symbol={}%3A{}.P"
+    tv = "https://www.tradingview.com/chart/?symbol={}%3A{}.P&interval=" + str(CHART_INTERVAL)
     tv_ex = {"okx": "OKX", "bybit": "BYBIT"}.get(ex)
     if target == "binance":
         bsym = BINANCE.resolve(base)
@@ -328,7 +330,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
     for i, r in enumerate(picks.itertuples(), 1):
         name = html.escape(r.base)
         url, tag = chart_link(res["exchange"], r.symbol, r.base, link_target)
-        name = (f'<a href="{url}">{name}</a>' if url else name) + html.escape(tag)
+        name = (f'<a href="{html.escape(url)}">{name}</a>' if url else name) + html.escape(tag)
 
         prev = (prev_rank or {}).get(r.base)
         if r.base in new_set:
@@ -558,6 +560,8 @@ def main():
         log("텔레그램 테스트 " + ("성공" if ok else "실패"))
         sys.exit(0 if ok else 1)
 
+    global CHART_INTERVAL
+    CHART_INTERVAL = cfg["telegram"].get("chart_interval") or CHART_INTERVAL
     ex = make_exchange(cfg["exchange"])
     state_path = args.state or cfg.get("state_file")
     state = load_state(state_path)
