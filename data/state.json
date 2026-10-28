@@ -2,12 +2,12 @@
   "exchange": "OKX",
   "top": [
     "INIT",
+    "DOS",
     "PEPE",
     "BCH",
-    "BNB",
     "PONS",
-    "HYPE",
-    "SOL"
+    "BLUR",
+    "BNB"
   ],
-  "updated": "2026-10-28 21:01:57 KST"
+  "updated": "2026-10-28 22:01:58 KST"
 }
