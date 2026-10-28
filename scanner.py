@@ -27,6 +27,7 @@ import requests
 import yaml
 
 import indicators as ind
+from binance_lines import BINANCE_KLINES
 from binance_symbols import BINANCE
 from exchanges import ExchangeError, make_exchange
 
@@ -34,6 +35,7 @@ KST = timezone(timedelta(hours=9))
 BARS = 500  # 1h·4h 캔들 수 (EMA200 워밍업 포함)
 BARS_15M = 900  # 15m는 타점선(EMA200)이 TradingView 값과 맞도록 더 길게
 CHART_INTERVAL = 15  # 차트 링크를 열 때 시간봉(분). config telegram.chart_interval로 변경
+LINE_SOURCE = "binance"  # 타점선 계산 기준: binance(가능하면 바이낸스 차트) / okx. config scan.line_source
 STOP_LOOKBACK = 12  # 손절 기준 = 최근 12시간(1h봉) 최저가
 
 try:  # 윈도우 콘솔 한글 깨짐 방지
@@ -92,7 +94,15 @@ def analyze(ex, symbol, with_extras=True):
     hi7d = df4h["high"].iloc[-42:].max()
     p1h = c1h.iloc[-1]          # 과열·손절은 1시간봉 기준으로 일관되게
     atr1h = ind.atr(df1h).iloc[-1]
-    tgt_line, tgt_dist = ind.entry_distance(df15)
+    tgt_line, tgt_dist, tgt_src = *ind.entry_distance(df15), "OKX"
+    if LINE_SOURCE == "binance":
+        base = symbol.split("-")[0] if "-" in symbol else symbol[:-4]
+        bsym = BINANCE.resolve(base)
+        if bsym:
+            bdf, src = BINANCE_KLINES.get(bsym, base, BARS_15M)
+            if bdf is not None:
+                tgt_line, tgt_dist = ind.entry_distance(bdf)
+                tgt_src = src
     swing_low = df1h["low"].iloc[-STOP_LOOKBACK:].min()
     r = dict(
         symbol=symbol,
@@ -113,6 +123,7 @@ def analyze(ex, symbol, with_extras=True):
         stop_pct=max(0.0, 1 - swing_low / p1h) if p1h > 0 else math.nan,
         tgt_line=tgt_line,
         tgt_dist=tgt_dist,
+        tgt_src=tgt_src,
     )
     if with_extras:
         oi = ex.oi_history(symbol, 48)
@@ -205,6 +216,8 @@ def run_scan(ex, cfg):
 
     if not rows:
         raise ExchangeError("분석된 종목이 없습니다. 네트워크나 거래소 상태를 확인하세요.")
+    if LINE_SOURCE == "binance":
+        log(BINANCE_KLINES.summary())
 
     df = pd.DataFrame(rows)
     df["base"] = df["symbol"].map(base_of)
@@ -350,13 +363,17 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         if r.funding == r.funding and r.funding >= funding_hot:
             fund += "🔥"
         tgt = f"{r.tgt_line} {fmt_dist(r.tgt_dist)}" if r.tgt_line else "-"
+        chart_src = "BINANCE" if (link_target == "binance" and not tag) else res["exchange"].upper()
+        src_mark = {"BINANCE_SPOT": "(B현물)", "OKX": "(OKX)", "BYBIT": "(BYBIT)", "BINANCE": "(B)"}
+        src = getattr(r, "tgt_src", "") or ""
+        tgt_label = "타점" + (src_mark.get(src, "") if src and src != chart_src else "")
 
         blocks.append("\n".join([
             f"<b>{i}. {name}</b>  {r.score:.0f}점{move}{cont}",
             f"{setup}{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
             f"BTC대비 {fmt_pct(r.rs_24h)} · 거래량 {vol}",
             f"OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}",
-            f"타점 {tgt} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}",
+            f"{tgt_label} {tgt} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}",
         ]))
     foot = ("\n\n<i>🎯타점근접 ⏳눌림대기 ⚠️과열 📉선아래\n"
             "타점: 15m EMA200·EMA50·HMA233\n"
@@ -425,7 +442,7 @@ def append_csv(path_tpl, res):
     df = res["df"]
     cols = ["base", "symbol", "score", "passed", "price", "rs_4h", "rs_24h", "oi_4h", "oi_24h",
             "funding", "vol_ratio", "near_high", "trend", "align_up", "align_down", "turnover24h",
-            "setup", "flow", "tgt_line", "tgt_dist", "rsi_1h", "ext_atr", "atr_pct", "stop_pct"]
+            "setup", "flow", "tgt_line", "tgt_dist", "tgt_src", "rsi_1h", "ext_atr", "atr_pct", "stop_pct"]
     out = df[cols].copy()
     out.insert(0, "rank", range(1, len(out) + 1))
     out.insert(0, "exchange", res["exchange"])
@@ -562,6 +579,8 @@ def main():
 
     global CHART_INTERVAL
     CHART_INTERVAL = cfg["telegram"].get("chart_interval") or CHART_INTERVAL
+    global LINE_SOURCE
+    LINE_SOURCE = (cfg["scan"].get("line_source") or LINE_SOURCE).lower()
     ex = make_exchange(cfg["exchange"])
     state_path = args.state or cfg.get("state_file")
     state = load_state(state_path)
