@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "APR",
     "BCH",
+    "APR",
     "ZEC",
     "PEPE",
-    "DASH",
-    "CHIP",
+    "XRP",
+    "PUMP",
     "NEAR"
   ],
-  "updated": "2026-10-28 08:01:51 KST"
+  "updated": "2026-10-28 09:01:55 KST"
 }
