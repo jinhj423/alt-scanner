@@ -54,3 +54,19 @@ state_file: data/state.json
 
 # 스캔 기록 (날짜별 파일). 끄려면 빈 값으로
 log_csv: data/scans/%Y-%m-%d.csv
+
+# ===== 신호 성과 원장 (ledger.py) =====
+# 스캔 기록의 모든 신호에 '그 뒤 실제 수익률'을 채워 성적표를 만듭니다 (README 참고)
+ledger:
+  enabled: true
+  dir: data/ledger           # 원장(날짜별 csv)과 REPORT.md 저장 위치
+  horizons: [1, 4, 24, 72]   # 신호 후 몇 시간 뒤 수익률을 기록할지
+  path_hours: 24             # 최대 유리/불리폭·손절·타점 도달·2R 시뮬을 보는 구간(시간)
+  rr: 2.0                    # 시뮬 익절 = 손절폭 x 2
+  fee_pct: 0.1               # 시뮬 왕복 수수료(%) — 시장가 0.05% x 2
+  min_stop_pct: 0.3          # 손절폭이 이보다 작으면(%) 시뮬 제외
+  run_hours: [3, 9, 15, 21]  # 이 시각(KST) 스캔 때만 원장 갱신 (Actions 무료 시간 절약)
+  report_hour: 9             # 이 시각에 텔레그램으로 성적표 전송 (끄려면 빈 값)
+  report_days: 7             # 성적표 집계 기간(일)
+  report_to: channel         # channel = 스캔 채널 / personal = 오류 알림용 개인 채팅(TELEGRAM_ERROR_CHAT_ID)
+  max_age_days: 10           # 이보다 오래된 미완성 기록은 더 이상 채우지 않음

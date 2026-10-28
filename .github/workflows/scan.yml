@@ -4,6 +4,12 @@ name: alt-scan
 # Actions 탭의 "Run workflow" 버튼으로 수동 실행도 가능합니다.
 on:
   workflow_dispatch:
+    inputs:
+      task:
+        description: "scan = 평소 스캔 / ledger = 성적표 지금 갱신+전송 / ledger-dry = 성적표 갱신만(전송 안 함)"
+        type: choice
+        options: [scan, ledger, ledger-dry]
+        default: scan
 
 permissions:
   contents: write   # data/ 폴더(직전 목록·스캔 기록)를 커밋하기 위해 필요
@@ -29,6 +35,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Scan
+        if: inputs.task == 'scan' || inputs.task == ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -36,7 +43,26 @@ jobs:
           TZ: Asia/Seoul
         run: python scanner.py --once
 
+      # 신호 성과 원장: config.yaml ledger.run_hours 시각에만 실제로 갱신 (그 외엔 바로 종료)
+      # 실패해도 스캔 기록 저장과 알림에는 영향 없음
+      - name: Ledger
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_ERROR_CHAT_ID: ${{ secrets.TELEGRAM_ERROR_CHAT_ID }}
+          TZ: Asia/Seoul
+          TASK: ${{ inputs.task }}
+        run: |
+          case "$TASK" in
+            ledger)     python ledger.py --force ;;
+            ledger-dry) python ledger.py --force --no-send ;;
+            *)          python ledger.py ;;
+          esac
+
       - name: Save state
+        env:
+          TASK: ${{ inputs.task }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
@@ -45,7 +71,7 @@ jobs:
             echo "변경 없음"
             exit 0
           fi
-          git commit -m "scan $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git commit -m "${TASK:-scan} $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do
             git push && exit 0
             git pull --rebase
