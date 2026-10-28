@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "BCH",
-    "HUMA",
     "PONS",
-    "PEPE",
-    "ZEC",
     "APR",
-    "LINK"
+    "HUMA",
+    "BEAT",
+    "BCH",
+    "PEPE",
+    "ZEC"
   ],
-  "updated": "2026-10-28 15:01:54 KST"
+  "updated": "2026-10-28 16:01:56 KST"
 }
