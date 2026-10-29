@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "PEPE",
-    "BLUR",
-    "BNB",
     "INIT",
+    "BLUR",
+    "PEPE",
+    "BNB",
     "UNI",
-    "XRP",
-    "HYPE"
+    "XPL",
+    "XRP"
   ],
-  "updated": "2026-10-29 16:02:02 KST"
+  "updated": "2026-10-29 17:02:04 KST"
 }
