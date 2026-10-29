@@ -2,12 +2,12 @@
   "exchange": "OKX",
   "top": [
     "INIT",
-    "BEAT",
     "HYPE",
+    "BEAT",
     "APR",
-    "XPL",
-    "INJ",
-    "UNI"
+    "UNI",
+    "PUMP",
+    "INJ"
   ],
-  "updated": "2026-10-29 20:02:05 KST"
+  "updated": "2026-10-29 21:02:05 KST"
 }
