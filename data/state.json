@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "INIT",
-    "HYPE",
+    "LIT",
     "BEAT",
-    "APR",
     "UNI",
+    "HYPE",
     "PUMP",
-    "INJ"
+    "ENA",
+    "ARB"
   ],
-  "updated": "2026-10-29 21:02:05 KST"
+  "updated": "2026-10-29 22:02:04 KST"
 }
