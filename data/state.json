@@ -2,12 +2,12 @@
   "exchange": "OKX",
   "top": [
     "OP",
-    "XPL",
-    "BLUR",
-    "SOPH",
-    "ONDO",
     "BCH",
-    "ZRO"
+    "SOPH",
+    "ZRO",
+    "ONDO",
+    "BLUR",
+    "LINK"
   ],
-  "updated": "2026-10-31 07:02:13 KST"
+  "updated": "2026-10-31 08:02:13 KST"
 }
