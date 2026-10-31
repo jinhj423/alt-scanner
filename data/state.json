@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "OP",
-    "BCH",
-    "LINK",
     "SOPH",
+    "LINK",
+    "BCH",
+    "OP",
     "ONDO",
     "XPL",
     "UNI"
   ],
-  "updated": "2026-10-31 09:02:12 KST"
+  "updated": "2026-10-31 10:02:04 KST"
 }
