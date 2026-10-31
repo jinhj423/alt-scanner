@@ -22,19 +22,36 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
+      # pip 캐시는 쓰지 않음: GitHub 캐시 서비스가 막히면 이 단계가 수 분간 멈출 수 있음 (10/31 12시 사례)
+      # 2분 안에 안 끝나면 서버에 기본 설치된 python3로 계속 진행
       - uses: actions/setup-python@v6
+        id: py
+        continue-on-error: true
+        timeout-minutes: 2
         with:
           python-version: "3.12"
-          cache: pip
 
       - name: Install
-        run: pip install -r requirements.txt
+        timeout-minutes: 4
+        run: |
+          if [ "${{ steps.py.outcome }}" != "success" ]; then
+            echo "::warning::setup-python 실패 → 기본 python3로 진행"
+          fi
+          python3 -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          for i in 1 2 3; do
+            .venv/bin/pip install -q -r requirements.txt && exit 0
+            echo "pip 설치 재시도 $i"; sleep 5
+          done
+          exit 1
 
       - name: Scan
+        id: scan
+        timeout-minutes: 6
         if: inputs.task == 'scan' || inputs.task == ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -47,6 +64,7 @@ jobs:
       # 실패해도 스캔 기록 저장과 알림에는 영향 없음
       - name: Ledger
         continue-on-error: true
+        timeout-minutes: 4
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -77,3 +95,21 @@ jobs:
             git pull --rebase
           done
           exit 1
+
+      # 스캐너가 실행되기 전에 실패하면(서버 준비 실패·시간 초과 등) 스캐너 자체 오류 알림이 못 가므로 여기서 알림
+      # 스캐너 안에서 난 오류는 scanner.py가 이미 자세히 알림 → 중복 방지
+      - name: Notify failure
+        if: failure() && steps.scan.outcome != 'failure'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ERROR_CHAT_ID: ${{ secrets.TELEGRAM_ERROR_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_ERROR_CHAT_ID" ]; then
+            echo "오류 알림용 TELEGRAM_ERROR_CHAT_ID가 없어 알림 생략"; exit 0
+          fi
+          curl -sS -m 15 -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="$TELEGRAM_ERROR_CHAT_ID" \
+            --data-urlencode text="⚠️ 알트 스캐너 실행 실패 $(TZ=Asia/Seoul date '+%m/%d %H:%M')
+          스캔 전 단계(서버 준비 등)에서 멈춤. 다음 정시에 자동 재시도됩니다.
+          $RUN_URL" > /dev/null || true
