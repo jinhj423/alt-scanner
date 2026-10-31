@@ -427,62 +427,143 @@ SETUP_ICON = {"타점 근접": "🎯", "눌림 대기": "⏳", "과열": "⚠️
 TREND_ICON = {"정배열": "🟢", "혼조": "🟡", "역배열": "🔴"}
 
 
+MIN_PICKS = 30      # 상위 신호가 이보다 적으면 판정·시사점 보류
+MIN_IC_SCANS = 10   # 지표 예측력은 스캔 이 횟수 이상일 때만 표시
+
+
+def ic_word(x):
+    """순위상관(IC)을 말로"""
+    if x != x:
+        return "-"
+    a = abs(x)
+    if a < 0.03:
+        return "거의 무관"
+    side = "맞음" if x > 0 else "반대로 감"
+    return ("약하게 " if a < 0.08 else "꽤 ") + side
+
+
+def verdict(diff):
+    """상위 vs 나머지 BTC대비 차이(비율) → 한 줄 판정"""
+    if diff != diff:
+        return "판단할 데이터 부족"
+    if diff >= 0.003:
+        return f"✅ 상위가 나머지보다 {abs(diff) * 100:.1f}%p 더 올랐어요"
+    if diff <= -0.003:
+        return f"❌ 상위가 나머지보다 {abs(diff) * 100:.1f}%p 덜 올랐어요"
+    return "➖ 상위와 나머지 차이가 거의 없어요"
+
+
+def takeaways(g, d, top_k, min_n=30):
+    """데이터에서 자동으로 뽑는 시사점 (최대 4개)"""
+    out = []
+    a, b = stats(g["basic"][0][1]), stats(g["basic"][1][1])
+    diff = a["xbtc"] - b["xbtc"] if a["n"] and b["n"] else math.nan
+    if diff == diff and diff <= -0.003:
+        out.append("점수 순위만 믿으면 손해였어요")
+    elif diff == diff and diff >= 0.003:
+        out.append("점수 상위 위주로 보는 게 유효했어요")
+
+    setups = [(k, stats(gg)) for k, gg in g["setup"]]
+    setups = [(k, st) for k, st in setups if st["n"] >= min_n and st["xbtc"] == st["xbtc"]]
+    if setups:
+        best = max(setups, key=lambda x: x[1]["xbtc"])
+        worst = min(setups, key=lambda x: x[1]["xbtc"])
+        if worst[1]["xbtc"] <= -0.02:
+            out.append(f"{SETUP_ICON[worst[0]]}{worst[0]}은 추격 금지 ({p(worst[1]['xbtc'])})")
+        if best[0] != worst[0] and best[1]["xbtc"] > 0:
+            out.append(f"{SETUP_ICON[best[0]]}{best[0]}가 가장 좋았어요 ({p(best[1]['xbtc'])})")
+
+    ics = [(col, name, *rank_ic(d, col, "xbtc_24h")) for col, name in FACTORS[1:]]
+    ics = [(c, n, v) for c, n, v, k in ics if v == v and k >= MIN_IC_SCANS]
+    neg = sorted([x for x in ics if x[2] <= -0.05], key=lambda x: x[2])
+    pos = sorted([x for x in ics if x[2] >= 0.05], key=lambda x: -x[2])
+    if neg:
+        col, name, v = neg[0]
+        hint = "\n  → 과열 기준 낮추기 검토" if col in ("rsi_1h", "ext_atr") else ""
+        out.append(f"{name} 높을수록 성과 나빴어요{hint}")
+    if pos and len(out) < 4:
+        out.append(f"{pos[0][1]} 높을수록 성과 좋았어요")
+    return out[:4]
+
+
 def telegram_report(df, periods, top_k, lc, now):
+    """
+    휴대폰에서 읽기 쉽게: 결론(한 줄 요약·시사점) → 근거 숫자 → 용어 설명 순서.
+    한 줄은 짧게 끊음.
+    """
     pname, d = periods[0]
     if d.empty:
         return None
     btc = (d["ret_24h"] - d["xbtc_24h"]).groupby(d["scan_time"]).first().mean()
     g = groups(d, top_k)
     a, b = stats(g["basic"][0][1]), stats(g["basic"][1][1])
-    ic, _ = rank_ic(d, "score", "xbtc_24h")
+    diff = a["xbtc"] - b["xbtc"] if a["n"] and b["n"] else math.nan
+    ic, ic_n = rank_ic(d, "score", "xbtc_24h")
+    if ic_n < MIN_IC_SCANS:
+        ic = math.nan
+    t0, t1 = pd.Timestamp(d["scan_time"].min()), pd.Timestamp(d["scan_time"].max())
+    days = max(1, (t1 - t0).days + 1)
 
-    def few(n):
-        return " ⚠️" if n < 30 else ""
+    L = [f"<b>📒 스캐너 성적표 · {now:%m/%d}</b>",
+         f"{t0:%m/%d}~{t1:%m/%d} 신호 {a['n']}건 · 24시간 뒤 결과",
+         f"같은 기간 BTC 평균 {p(btc)}"]
+    if days < 7:
+        L.append(f"<i>아직 {days}일치라 참고만 하세요</i>")
 
-    L = [f"<b>📒 스캐너 성적표 · {now:%m/%d %H:%M}</b>",
-         f"{pname} · 신호 24h 뒤 기준",
-         f"같은 기간 BTC 24h 평균 {p(btc)}",
-         "",
-         f"<b>상위 {top_k}</b>  {a['n']}건",
-         f" 평균 {p(a['ret'])} · BTC대비 {p(a['xbtc'])}",
-         f" 상승 {pr(a['up'])} · 2R시뮬 {rr_(a['simr'])}",
-         f"<b>나머지</b>  {b['n']}건",
-         f" 평균 {p(b['ret'])} · BTC대비 {p(b['xbtc'])}",
-         f" 상승 {pr(b['up'])} · 2R시뮬 {rr_(b['simr'])}",
-         f"점수 예측력 IC {fmt_ic(ic)}",
-         "",
-         "<b>셋업별</b> (상위, BTC대비 · 2R)"]
+    if a["n"] < MIN_PICKS:
+        L += ["", "<b>📌 한 줄 요약</b>", f"⏳ 상위 신호가 아직 {a['n']}건이라 판단 보류"]
+        tk = []
+    else:
+        L += ["", "<b>📌 한 줄 요약</b>", verdict(diff)]
+        tk = takeaways(g, d, top_k)
+    if tk:
+        L += ["", "<b>💡 시사점</b>"] + [f"· {x}" for x in tk]
+
+    L += ["", f"<b>1️⃣ 상위 {top_k}개 성적</b>",
+          f"상위: 평균 {p(a['ret'])} · 오른 비율 {pr(a['up'])}",
+          f"나머지: 평균 {p(b['ret'])} · 오른 비율 {pr(b['up'])}",
+          f"점수↔수익 관계: {ic_word(ic)}"]
+
+    rows = []
     for k, gg in g["setup"]:
         st = stats(gg)
         if st["n"]:
-            L.append(f"{SETUP_ICON[k]}{k.replace(' ', '')} {st['n']}건{few(st['n'])}")
-            L.append(f" {p(st['xbtc'])} · {rr_(st['simr'])}")
-    tr = [f"{TREND_ICON[k]}{p(stats(gg)['xbtc'])}" for k, gg in g["trend"] if stats(gg)["n"]]
-    if tr:
-        L += ["", "<b>배열별</b> " + " ".join(tr)]
-    nw, ct = stats(g["new"][0][1]), stats(g["new"][1][1])
-    L += [f"🆕신규 {nw['n']}건 {p(nw['xbtc'])} · 연속 {ct['n']}건 {p(ct['xbtc'])}"]
+            rows.append((k, st))
+    if rows:
+        rows.sort(key=lambda x: -(x[1]["xbtc"] if x[1]["xbtc"] == x[1]["xbtc"] else -9))
+        L += ["", "<b>2️⃣ 셋업별 (좋은 순)</b>"]
+        for k, st in rows:
+            mark = " ✅" if st["xbtc"] > 0 and st["n"] >= 30 else (" ❌" if st["xbtc"] <= -0.02 and st["n"] >= 30 else "")
+            small = " (적음)" if st["n"] < 30 else ""
+            L.append(f"{SETUP_ICON[k]}{k.replace(' ', '')} {p(st['xbtc'])} · {rr_(st['simr'])} · {st['n']}건{small}{mark}")
 
+    tr = [(k, stats(gg)) for k, gg in g["trend"]]
+    tr = [f"{TREND_ICON[k]}{k} {p(st['xbtc'])}" for k, st in tr if st["n"]]
+    nw, ct = stats(g["new"][0][1]), stats(g["new"][1][1])
+    L += ["", "<b>3️⃣ 배열·진입 시점</b>"] + tr
+    L.append(f"🆕처음 진입 {p(nw['xbtc'])} · 연속 {p(ct['xbtc'])}")
     wait = g["setup"][1][1]
     th = wait["tgt_hit"].dropna().astype(bool)
     if len(th):
-        L.append(f"⏳→타점 눌림 {pr(th.mean())} · 샀다면 {p(wait['tgt_ret'].mean())}")
+        L.append(f"⏳눌림대기 {pr(th.mean())}가 타점까지 내려옴")
+        L.append(f"   거기서 샀다면 평균 {p(wait['tgt_ret'].mean())}")
 
-    ics = [(name, rank_ic(d, col, "xbtc_24h")[0]) for col, name in FACTORS[1:]]
-    ics = [(n, v) for n, v in ics if v == v]
-    if ics:
-        ics.sort(key=lambda x: x[1], reverse=True)
-        best = " · ".join(f"{n} {v:+.2f}" for n, v in ics[:2] if v > 0)
-        worst = " · ".join(f"{n} {v:+.2f}" for n, v in ics[::-1][:2] if v < 0)
-        L += ["", "<b>요소별 예측력</b> (IC)"]
-        if best:
-            L.append(f"↑ {best}")
-        if worst:
-            L.append(f"↓ {worst}")
-    L += ["", f"<i>⚠️ 30건 미만은 참고만 · 수수료 {lc['fee_pct']}% 반영\n"
-              f"BTC대비 = 같은 구간 BTC 수익 차감\n"
-              f"2R시뮬 = 12h저점 손절, 손절폭 2배 익절\n"
-              f"자세한 표: data/ledger/REPORT.md</i>"]
+    ics = [(name, v if k >= MIN_IC_SCANS else math.nan)
+           for (col, name) in FACTORS[1:] for v, k in [rank_ic(d, col, "xbtc_24h")]]
+    good = [n for n, v in sorted(ics, key=lambda x: -x[1] if x[1] == x[1] else 9) if v == v and v >= 0.03][:3]
+    bad = [n for n, v in sorted(ics, key=lambda x: x[1] if x[1] == x[1] else 9) if v == v and v <= -0.03][:3]
+    if good or bad:
+        L += ["", "<b>4️⃣ 이후 수익을 맞힌 지표</b>"]
+        if good:
+            L += ["👍 높을수록 좋았음", "   " + ", ".join(good)]
+        if bad:
+            L += ["👎 높을수록 나빴음", "   " + ", ".join(bad)]
+
+    L += ["", "<i>2️⃣~4️⃣의 %는 BTC 수익을 뺀 값",
+          "R = 손절폭 기준 손익 (+1R = 손절폭만큼 이익)",
+          "  12h 저점 손절 · 손절폭 2배 익절 가정",
+          f"수수료 {lc['fee_pct']}% 반영 · 30건 미만은 참고만",
+          "자세한 표: data/ledger/REPORT.md</i>"]
     return "\n".join(L)
 
 
