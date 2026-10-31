@@ -2,12 +2,12 @@
   "exchange": "OKX",
   "top": [
     "LIT",
-    "STX",
     "LINK",
-    "ZEC",
+    "AAVE",
+    "STX",
+    "WET",
     "RSR",
-    "PUMP",
-    "WET"
+    "ZEC"
   ],
-  "updated": "2026-11-01 07:01:58 KST"
+  "updated": "2026-11-01 08:01:55 KST"
 }
