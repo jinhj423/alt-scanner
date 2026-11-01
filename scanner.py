@@ -337,7 +337,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
     if picks.empty:
         return head + "\n\n조건을 통과한 종목이 없습니다."
     sc = picks["setup"].value_counts()
-    head += "\n셋업 " + "  ".join(f"{SETUP_ICON[k]}{sc[k]}" for k in SETUP_ICON if sc.get(k))
+    head += "\n\n<b>셋업</b> " + "  ".join(f"{SETUP_ICON[k]}{sc[k]}" for k in SETUP_ICON if sc.get(k))
 
     blocks = []
     for i, r in enumerate(picks.itertuples(), 1):
@@ -355,7 +355,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         hrs = (streak or {}).get(r.base, 1)
         cont = f" · {hrs}h째" if hrs >= 2 else ""
 
-        setup = f"{SETUP_ICON.get(r.setup, '')}{r.setup}" if r.setup else ""
+        setup = f"{SETUP_ICON.get(r.setup, '')}{r.setup} · " if r.setup else ""
         rsi = "-" if r.rsi_1h != r.rsi_1h else f"{r.rsi_1h:.0f}"
         vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
         flow = f" {r.flow.replace(' ', '')}" if r.flow else ""
@@ -371,8 +371,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
 
         blocks.append("\n".join([x for x in [
             f"<b>{i}. {name}</b>  {r.score:.0f}점{move}{cont}",
-            f"<b>{setup}</b>" if setup else "",
-            f"{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
+            f"{setup}{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
             f"BTC대비 {fmt_pct(r.rs_24h)} · 거래량 {vol}",
             f"OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}",
             f"{tgt_label} {tgt} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}",
