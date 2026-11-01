@@ -355,7 +355,7 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         hrs = (streak or {}).get(r.base, 1)
         cont = f" · {hrs}h째" if hrs >= 2 else ""
 
-        setup = f"{SETUP_ICON.get(r.setup, '')}{r.setup} · " if r.setup else ""
+        setup = f"{SETUP_ICON.get(r.setup, '')}{r.setup}" if r.setup else ""
         rsi = "-" if r.rsi_1h != r.rsi_1h else f"{r.rsi_1h:.0f}"
         vol = "-" if r.vol_ratio != r.vol_ratio else f"{r.vol_ratio:.1f}배"
         flow = f" {r.flow.replace(' ', '')}" if r.flow else ""
@@ -369,13 +369,14 @@ def telegram_text(res, top_k, new_set, funding_hot=0.0005, link_target="binance"
         show_src = LINE_SOURCE == "binance" and src and src != chart_src
         tgt_label = "타점" + (src_mark.get(src, "") if show_src else "")
 
-        blocks.append("\n".join([
+        blocks.append("\n".join([x for x in [
             f"<b>{i}. {name}</b>  {r.score:.0f}점{move}{cont}",
-            f"{setup}{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
+            f"<b>{setup}</b>" if setup else "",
+            f"{TREND_ICON.get(r.trend, '')}{r.trend} {r.align_up}/3 · RSI {rsi}",
             f"BTC대비 {fmt_pct(r.rs_24h)} · 거래량 {vol}",
             f"OI {fmt_pct(r.oi_24h, 0)}{flow} · 펀딩 {fund}",
             f"{tgt_label} {tgt} · 손절 {fmt_pct(r.stop_pct, 1, sign=False)}",
-        ]))
+        ] if x]))
     foot = ("\n\n<i>🎯타점근접 ⏳눌림대기 ⚠️과열 📉선아래\n"
             "타점: 15m EMA200·EMA50·HMA233\n"
             "손절: 12h 저점 · n/3: 상승 기울기\n"

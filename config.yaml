@@ -10,7 +10,7 @@ universe:
   exclude: [USDC, FDUSD, TUSD, DAI, USDE, PAXG, XAUT]   # 스테이블·금 토큰 제외 (BTC는 기준이라 자동 제외)
 
 scan:
-  top_k: 7                 # 표시·알림할 상위 종목 수
+  top_k: 5                 # 표시·알림할 상위 종목 수
   # --- 추세 조건: 기본은 '거르지 않고 점수에 반영' ---
   trend_bonus:             # 15m/1h/4h EMA200 배열에 따른 가감점
     정배열: 10
