@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
+    "FLOCK",
     "APR",
     "INIT",
     "LIT",
-    "RSR",
-    "AAVE"
+    "RSR"
   ],
-  "updated": "2026-11-01 22:01:58 KST"
+  "updated": "2026-11-01 23:01:54 KST"
 }
