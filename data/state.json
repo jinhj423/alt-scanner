@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "APR",
+    "LIT",
     "AVAX",
-    "LINK",
-    "UNI",
-    "AAVE"
+    "ZAMA",
+    "LINK"
   ],
-  "updated": "2026-11-01 18:01:55 KST"
+  "updated": "2026-11-01 19:01:53 KST"
 }
