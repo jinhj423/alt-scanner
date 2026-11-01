@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "APR",
+    "INIT",
     "LIT",
-    "AAVE",
-    "LINK",
-    "STX"
+    "RSR",
+    "AAVE"
   ],
-  "updated": "2026-11-01 21:01:54 KST"
+  "updated": "2026-11-01 22:01:58 KST"
 }
