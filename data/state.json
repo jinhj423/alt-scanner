@@ -1,13 +1,13 @@
 {
   "exchange": "OKX",
   "top": [
-    "LIT",
     "WET",
     "STX",
-    "AAVE",
     "RSR",
-    "LINK",
-    "PUMP"
+    "LIT",
+    "AAVE",
+    "PEPE",
+    "LINK"
   ],
-  "updated": "2026-11-01 09:01:54 KST"
+  "updated": "2026-11-01 10:01:57 KST"
 }
