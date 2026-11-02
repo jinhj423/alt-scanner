@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
+    "XRP",
+    "BCH",
     "SOPH",
     "UNI",
-    "DOGE",
-    "BCH",
     "ETH"
   ],
-  "updated": "2026-11-03 04:01:54 KST"
+  "updated": "2026-11-03 05:01:56 KST"
 }
