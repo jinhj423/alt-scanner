@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "CAP",
-    "ETH",
     "DGAI",
-    "ADA",
-    "SUI"
+    "INJ",
+    "ETH",
+    "ADA"
   ],
-  "updated": "2026-11-05 04:02:07 KST"
+  "updated": "2026-11-05 05:02:08 KST"
 }
