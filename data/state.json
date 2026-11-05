@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "CAP",
-    "DGAI",
-    "INJ",
     "ZEC",
-    "ADA"
+    "INJ",
+    "ADA",
+    "DGAI"
   ],
-  "updated": "2026-11-05 08:02:06 KST"
+  "updated": "2026-11-05 09:02:04 KST"
 }
