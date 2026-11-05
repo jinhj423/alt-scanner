@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "INJ",
-    "DGAI",
     "CAP",
+    "DGAI",
+    "INJ",
     "BCH",
-    "LIT"
+    "XRP"
   ],
-  "updated": "2026-11-05 19:02:03 KST"
+  "updated": "2026-11-05 20:01:58 KST"
 }
