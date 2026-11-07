@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "ONE",
-    "CT",
-    "AAVE",
     "AKE",
-    "ARB"
+    "AAVE",
+    "CT",
+    "INJ"
   ],
-  "updated": "2026-11-07 21:01:49 KST"
+  "updated": "2026-11-07 22:01:51 KST"
 }
