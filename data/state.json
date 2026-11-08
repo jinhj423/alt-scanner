@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "ACT",
-    "ARB",
     "ONE",
-    "CAP",
-    "PEPE"
+    "ARB",
+    "ACT",
+    "PEPE",
+    "CAP"
   ],
-  "updated": "2026-11-08 15:01:51 KST"
+  "updated": "2026-11-08 17:01:46 KST"
 }
