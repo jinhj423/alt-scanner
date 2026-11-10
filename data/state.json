@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "INIT",
-    "PEPE",
     "PIEVERSE",
-    "AVAX",
-    "EDGE"
+    "PEPE",
+    "EDGE",
+    "AVAX"
   ],
-  "updated": "2026-11-10 14:01:55 KST"
+  "updated": "2026-11-10 15:01:59 KST"
 }
