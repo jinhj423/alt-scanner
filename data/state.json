@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "NEAR",
-    "OKB",
     "GRAM",
+    "OKB",
     "ADA",
-    "INJ"
+    "NEAR",
+    "AVAX"
   ],
-  "updated": "2026-11-12 02:02:01 KST"
+  "updated": "2026-11-12 03:01:53 KST"
 }
