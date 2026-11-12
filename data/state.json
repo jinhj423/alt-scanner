@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "BARD",
-    "GRAM",
     "DOGE",
-    "ETH",
-    "AKE"
+    "AKE",
+    "LTC",
+    "AVAX"
   ],
-  "updated": "2026-11-13 03:02:05 KST"
+  "updated": "2026-11-13 04:02:05 KST"
 }
