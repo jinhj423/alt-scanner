@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "ONE",
     "GRAM",
-    "KGEN",
+    "ONE",
     "AKE",
-    "PIEVERSE"
+    "KGEN",
+    "AVAX"
   ],
-  "updated": "2026-11-12 23:02:01 KST"
+  "updated": "2026-11-13 00:01:59 KST"
 }
