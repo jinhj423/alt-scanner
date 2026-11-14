@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "CAP",
-    "PIEVERSE",
     "SOPH",
-    "SHELL",
-    "AKE"
+    "PIEVERSE",
+    "CAP",
+    "ETH",
+    "LTC"
   ],
-  "updated": "2026-11-15 02:01:58 KST"
+  "updated": "2026-11-15 03:01:57 KST"
 }
