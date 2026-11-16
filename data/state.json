@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "ASTER",
-    "AAVE",
-    "WLD",
     "SHELL",
-    "PIEVERSE"
+    "AAVE",
+    "ASTER",
+    "ETH",
+    "AKE"
   ],
-  "updated": "2026-11-16 15:01:49 KST"
+  "updated": "2026-11-16 16:01:58 KST"
 }
