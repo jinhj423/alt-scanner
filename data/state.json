@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "VVV",
     "AAVE",
-    "PIEVERSE",
-    "HYPE",
-    "WLD"
+    "VVV",
+    "WLD",
+    "XRP",
+    "HYPE"
   ],
-  "updated": "2026-11-16 09:02:05 KST"
+  "updated": "2026-11-16 10:01:58 KST"
 }
