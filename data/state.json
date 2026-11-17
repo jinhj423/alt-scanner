@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "INJ",
     "LIT",
+    "INJ",
+    "HYPE",
     "HUMA",
-    "SPACE",
-    "HYPE"
+    "SPACE"
   ],
-  "updated": "2026-11-17 15:01:56 KST"
+  "updated": "2026-11-17 16:01:53 KST"
 }
