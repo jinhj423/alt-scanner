@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "BREV",
-    "MMT",
-    "NEAR",
     "PIEVERSE",
-    "ZEC"
+    "NEAR",
+    "ZEC",
+    "INJ"
   ],
-  "updated": "2026-11-18 09:02:01 KST"
+  "updated": "2026-11-18 10:01:59 KST"
 }
