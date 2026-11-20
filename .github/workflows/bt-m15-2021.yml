@@ -1,0 +1,35 @@
+name: bt-m15-2021
+# 근 5년 백테스트 보강용 2021 하반기 15분봉 1회 수집 (bt-data 브랜치 전용, 결과는 이 브랜치에 커밋)
+on:
+  push:
+    branches: [bt-data]
+    paths: [bt/fetch_m15_2021.py, bt/syms_2021.txt, .github/workflows/bt-m15-2021.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bt-m15-2021
+  cancel-in-progress: true
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests
+      - name: Fetch
+        run: python bt/fetch_m15_2021.py
+      - name: Commit result to bt-data
+        run: |
+          mkdir -p bt/data
+          mv out/m15_2021.parquet bt/data/m15_2021.parquet
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add bt/data/m15_2021.parquet
+          git commit -m "bt: 2021 하반기 15분봉 (임시)"
+          git push origin HEAD:bt-data
