@@ -1,0 +1,53 @@
+name: bt-metrics
+# 백테스트용 OI·롱숏 비율 1회 수집 (bt-data 브랜치 전용, main 스캔과 무관)
+on:
+  push:
+    branches: [bt-data]
+    paths: [bt/fetch_metrics.py, bt/need_metrics.csv, .github/workflows/bt-metrics.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bt-metrics
+  cancel-in-progress: true
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests
+      - name: Fetch
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python bt/fetch_metrics.py "$SHARD" 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-${{ matrix.shard }}
+          path: out/metrics_*.parquet
+          retention-days: 1
+  release:
+    needs: fetch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: bt-metrics-${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la out
+          gh release create "$TAG" out/*.parquet -R "$REPO" --prerelease --target bt-data \
+            --title "backtest OI data (temporary)" --notes "백테스트용 임시 데이터. 받은 뒤 삭제."
