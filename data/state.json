@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "INIT",
-    "MOVE",
     "SSV",
-    "PUMP",
-    "NEAR"
+    "PIEVERSE",
+    "MOVE",
+    "PUMP"
   ],
-  "updated": "2026-11-26 21:02:10 KST"
+  "updated": "2026-11-26 22:01:59 KST"
 }
