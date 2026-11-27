@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "SEI",
-    "BCH",
-    "INIT",
     "HYPE",
-    "NES"
+    "INIT",
+    "SEI",
+    "NES",
+    "LINK"
   ],
-  "updated": "2026-11-27 14:02:03 KST"
+  "updated": "2026-11-27 15:01:59 KST"
 }
