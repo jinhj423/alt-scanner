@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "BTW",
-    "LTC",
     "LIT",
-    "PIEVERSE",
-    "PONS"
+    "LTC",
+    "BCH",
+    "NEAR"
   ],
-  "updated": "2026-11-28 15:01:57 KST"
+  "updated": "2026-11-28 16:01:56 KST"
 }
