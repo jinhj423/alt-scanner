@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "STRK",
-    "ALGO",
     "NEAR",
-    "INJ",
-    "ZEC"
+    "ALGO",
+    "ZEC",
+    "INJ"
   ],
-  "updated": "2026-12-04 00:02:11 KST"
+  "updated": "2026-12-04 01:02:20 KST"
 }
