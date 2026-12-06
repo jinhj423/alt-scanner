@@ -1,3 +1,4 @@
+# 2026-12-06 재수집
 """BTC·ETH 15m/1h/4h + 펀딩 (2021-07~어제) — data.binance.vision 공개 파일 → out/*.json.gz (okxbot 숏 검토용, 1회성)"""
 import gzip, io, json, os, zipfile, requests
 from datetime import date, timedelta
