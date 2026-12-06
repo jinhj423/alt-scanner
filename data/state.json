@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "PEPE",
-    "STRK",
-    "ARB",
     "ALGO",
-    "XLM"
+    "HBAR",
+    "STRK",
+    "BCH"
   ],
-  "updated": "2026-12-07 00:02:06 KST"
+  "updated": "2026-12-07 01:02:05 KST"
 }
