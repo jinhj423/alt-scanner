@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "ZETA",
+    "EDEN",
+    "BCH",
     "PIEVERSE",
-    "STRK",
-    "AZTEC",
-    "SUI"
+    "NEAR"
   ],
-  "updated": "2026-12-08 15:01:56 KST"
+  "updated": "2026-12-08 16:01:59 KST"
 }
