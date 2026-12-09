@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "EDEN",
-    "KAT",
     "TRUST",
-    "ENA",
-    "OKB"
+    "KAT",
+    "EDEN",
+    "PIEVERSE",
+    "ENA"
   ],
-  "updated": "2026-12-09 17:01:59 KST"
+  "updated": "2026-12-09 18:02:00 KST"
 }
