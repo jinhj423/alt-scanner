@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "UMA",
-    "STRK",
     "BTW",
+    "STRK",
+    "UMA",
     "PIEVERSE",
-    "PEPE"
+    "OKB"
   ],
-  "updated": "2026-12-11 05:02:02 KST"
+  "updated": "2026-12-11 06:02:00 KST"
 }
