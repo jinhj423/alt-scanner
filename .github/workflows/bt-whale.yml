@@ -1,0 +1,32 @@
+name: bt-whale
+# 고래 추종 백테스트용 1회 수집 (bt-data 브랜치 전용, main 스캔과 무관)
+on:
+  push:
+    branches: [bt-data]
+    paths: [bt/fetch_whale.py, .github/workflows/bt-whale.yml]
+permissions:
+  contents: write
+concurrency:
+  group: bt-whale
+  cancel-in-progress: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests
+      - run: python bt/fetch_whale.py
+      - name: Upload to release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: bt-whale-${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la out
+          gh release create "$TAG" out/* -R "$REPO" --prerelease --target bt-data \
+            --title "backtest whale data (temporary)" --notes "백테스트용 임시 데이터."
