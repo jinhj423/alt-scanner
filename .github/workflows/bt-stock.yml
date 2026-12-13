@@ -1,0 +1,32 @@
+name: bt-stock
+# 주식 무기한 신호 백테스트용 1회 수집 (bt-data 브랜치 전용, main 스캔과 무관)
+on:
+  push:
+    branches: [bt-data]
+    paths: [bt/fetch_stock.py, .github/workflows/bt-stock.yml]
+permissions:
+  contents: write
+concurrency:
+  group: bt-stock
+  cancel-in-progress: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow requests yfinance lxml
+      - run: python bt/fetch_stock.py
+      - name: Upload to release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: bt-stock-${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la out
+          gh release create "$TAG" out/* -R "$REPO" --prerelease --target bt-data \
+            --title "backtest stock data (temporary)" --notes "백테스트용 임시 데이터."
