@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "UNI",
-    "OKB",
     "BTW",
-    "LTC",
-    "RIVER"
+    "DATA",
+    "RIVER",
+    "UNI",
+    "MON"
   ],
-  "updated": "2026-12-13 13:01:54 KST"
+  "updated": "2026-12-13 14:01:54 KST"
 }
