@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
+    "INIT",
+    "CFX",
     "EDEN",
-    "ETC",
     "PIEVERSE",
-    "FIL",
-    "DATA"
+    "ETC"
   ],
-  "updated": "2026-12-13 23:01:56 KST"
+  "updated": "2026-12-14 00:01:59 KST"
 }
