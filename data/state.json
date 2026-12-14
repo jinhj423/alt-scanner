@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "O",
-    "STRK",
     "EDEN",
-    "SAPIEN",
-    "LTC"
+    "STRK",
+    "LTC",
+    "PIEVERSE"
   ],
-  "updated": "2026-12-15 05:01:55 KST"
+  "updated": "2026-12-15 06:01:57 KST"
 }
