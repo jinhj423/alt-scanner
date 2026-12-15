@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "MEME",
-    "O",
-    "STRK",
     "HYPE",
-    "ADA"
+    "STRK",
+    "ADA",
+    "O",
+    "MEME"
   ],
-  "updated": "2026-12-15 22:01:57 KST"
+  "updated": "2026-12-15 23:01:59 KST"
 }
