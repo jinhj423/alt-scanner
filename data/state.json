@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "FIL",
     "INIT",
-    "ENA",
+    "FIL",
     "RIVER",
-    "ETH"
+    "ETH",
+    "NOT"
   ],
-  "updated": "2026-12-18 03:02:04 KST"
+  "updated": "2026-12-18 04:02:02 KST"
 }
