@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "INIT",
-    "LIT",
-    "GRVT",
     "ENA",
-    "WLD"
+    "WLD",
+    "FIL",
+    "LINK"
   ],
-  "updated": "2026-12-17 19:02:07 KST"
+  "updated": "2026-12-17 20:02:03 KST"
 }
