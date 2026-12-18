@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "WLD",
     "INIT",
+    "WLD",
     "ENA",
-    "ADA",
-    "O"
+    "O",
+    "AKE"
   ],
-  "updated": "2026-12-18 13:02:07 KST"
+  "updated": "2026-12-18 14:02:08 KST"
 }
