@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "INIT",
     "MMT",
     "EGLD",
-    "PUMP",
-    "EDEN"
+    "INIT",
+    "EDEN",
+    "PUMP"
   ],
-  "updated": "2026-12-18 22:01:59 KST"
+  "updated": "2026-12-18 23:02:31 KST"
 }
