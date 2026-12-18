@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "INIT",
-    "WLD",
+    "EGLD",
+    "MMT",
     "BTW",
-    "ETH",
-    "LINK"
+    "WLD"
   ],
-  "updated": "2026-12-18 15:02:01 KST"
+  "updated": "2026-12-18 16:02:06 KST"
 }
