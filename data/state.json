@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "VVV",
-    "FIL",
-    "UNI",
     "INIT",
-    "MMT"
+    "AAVE",
+    "UNI",
+    "FIL"
   ],
-  "updated": "2026-12-19 09:02:13 KST"
+  "updated": "2026-12-19 10:02:19 KST"
 }
