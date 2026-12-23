@@ -1,4 +1,4 @@
-# 2026-12-16 재수집 (매물대 검증용, 15m 거래량 포함)
+# 2026-12-23 재수집 (겹침 자리 검증용, 15m 거래량 포함)
 """BTC·ETH 15m/1h/4h + 펀딩 (2021-07~어제) — data.binance.vision 공개 파일 → out/*.json.gz (okxbot 숏 검토용, 1회성)"""
 import gzip, io, json, os, zipfile, requests
 from datetime import date, timedelta
