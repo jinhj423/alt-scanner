@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "PUMP",
-    "HOME",
-    "PIEVERSE",
     "RIVER",
-    "WLD"
+    "PIEVERSE",
+    "WLD",
+    "PUMP",
+    "XRP"
   ],
-  "updated": "2026-12-24 08:02:24 KST"
+  "updated": "2026-12-24 09:02:07 KST"
 }
