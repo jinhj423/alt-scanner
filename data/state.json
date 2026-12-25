@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "HOME",
-    "AAVE",
     "INIT",
+    "AAVE",
     "ETH",
-    "XRP"
+    "XRP",
+    "HOME"
   ],
-  "updated": "2026-12-25 21:02:02 KST"
+  "updated": "2026-12-25 22:01:59 KST"
 }
