@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "STRK",
-    "UNI",
     "ENA",
+    "STRK",
     "INIT",
-    "HYPE"
+    "HYPE",
+    "ZEC"
   ],
-  "updated": "2026-12-25 14:02:07 KST"
+  "updated": "2026-12-25 15:02:12 KST"
 }
