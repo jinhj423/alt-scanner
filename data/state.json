@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "CAP",
+    "CORE",
     "RIVER",
-    "PUMP",
-    "ZEC",
-    "HOME"
+    "CAP",
+    "PIEVERSE",
+    "ZEC"
   ],
-  "updated": "2026-12-26 03:02:00 KST"
+  "updated": "2026-12-26 04:01:55 KST"
 }
