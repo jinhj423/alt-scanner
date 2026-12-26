@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "MOVE",
-    "LIT",
-    "CAP",
     "PIEVERSE",
-    "STRK"
+    "CAP",
+    "LIT",
+    "AT"
   ],
-  "updated": "2026-12-26 16:01:57 KST"
+  "updated": "2026-12-26 17:02:04 KST"
 }
