@@ -3,9 +3,9 @@
   "top": [
     "MOVE",
     "PIEVERSE",
+    "RIVER",
     "CAP",
-    "LIT",
-    "AT"
+    "INIT"
   ],
-  "updated": "2026-12-26 17:02:04 KST"
+  "updated": "2026-12-26 18:02:08 KST"
 }
