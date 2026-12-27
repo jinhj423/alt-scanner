@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "HOME",
-    "RIVER",
     "PUMP",
-    "SAHARA",
-    "BIGTIME"
+    "BIGTIME",
+    "RIVER",
+    "SAHARA"
   ],
-  "updated": "2026-12-28 07:01:53 KST"
+  "updated": "2026-12-28 08:02:12 KST"
 }
