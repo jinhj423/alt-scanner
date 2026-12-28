@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "HOME",
     "VVV",
+    "HOME",
+    "OKB",
     "RIVER",
-    "TRUST",
-    "OKB"
+    "PIEVERSE"
   ],
-  "updated": "2026-12-29 02:02:00 KST"
+  "updated": "2026-12-29 04:02:00 KST"
 }
