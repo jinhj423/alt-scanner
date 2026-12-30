@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "HOME",
-    "PENGU",
     "ZEC",
+    "PENGU",
     "STRK",
-    "EDEN"
+    "BASED",
+    "ADA"
   ],
-  "updated": "2026-12-30 14:02:01 KST"
+  "updated": "2026-12-30 15:02:06 KST"
 }
