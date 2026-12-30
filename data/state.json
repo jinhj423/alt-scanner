@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "YB",
-    "ZAMA",
-    "STRK",
     "ZEC",
-    "ACU"
+    "ZAMA",
+    "NEAR",
+    "YB",
+    "STRK"
   ],
-  "updated": "2026-12-31 04:02:05 KST"
+  "updated": "2026-12-31 05:02:04 KST"
 }
