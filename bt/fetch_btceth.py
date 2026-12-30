@@ -1,4 +1,4 @@
-# 2026-12-23 재수집 (겹침 자리 검증용, 15m 거래량 포함)
+# 2026-12-30 재수집 (★ 자리·매물대 검증용, 5m·15m 거래량 포함, SOXL 추가)
 """BTC·ETH 15m/1h/4h + 펀딩 (2021-07~어제) — data.binance.vision 공개 파일 → out/*.json.gz (okxbot 숏 검토용, 1회성)"""
 import gzip, io, json, os, zipfile, requests
 from datetime import date, timedelta
@@ -28,8 +28,8 @@ def fund(sym):
         for x in z(f"{B}/monthly/fundingRate/{sym}/{sym}-fundingRate-{y}-{mo:02d}.zip"): m[int(x[0])] = float(x[2])
     return m
 os.makedirs("out", exist_ok=True)
-for s in ("BTCUSDT", "ETHUSDT"):
-    d = {tf: kl(s, tf, tf == "15m") for tf in ("15m", "1h", "4h")}
+for s in ("BTCUSDT", "ETHUSDT", "SOXLUSDT"):
+    d = {tf: kl(s, tf, tf in ("5m", "15m")) for tf in ("5m", "15m", "1h", "4h")}
     d["fund"] = fund(s)
     with gzip.open(f"out/{s}.json.gz", "wt") as f: json.dump(d, f)
-    print(s, {k: len(v) for k, v in d.items()}, d["15m"][-1][0])
+    print(s, {k: len(v) for k, v in d.items()}, d["15m"][-1:] and d["15m"][-1][0])
