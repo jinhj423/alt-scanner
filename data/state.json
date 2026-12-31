@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
+    "CNPY",
     "PUMP",
     "STRK",
-    "HYPE",
-    "CNPY",
-    "UNI"
+    "MINA",
+    "ZEC"
   ],
-  "updated": "2026-12-31 22:02:09 KST"
+  "updated": "2026-12-31 23:02:07 KST"
 }
