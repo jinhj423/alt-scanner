@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "TRIA",
     "TURBO",
+    "TRIA",
     "CNPY",
-    "PUMP",
-    "OKB"
+    "MINA",
+    "PUMP"
   ],
-  "updated": "2027-01-01 04:02:12 KST"
+  "updated": "2027-01-01 05:02:09 KST"
 }
