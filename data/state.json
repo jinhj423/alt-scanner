@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "DASH",
-    "PUMP",
     "STRK",
-    "ZEC",
-    "ENJ"
+    "PUMP",
+    "DASH",
+    "ZAMA",
+    "ETH"
   ],
-  "updated": "2026-12-31 11:02:26 KST"
+  "updated": "2026-12-31 12:02:07 KST"
 }
