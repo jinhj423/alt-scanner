@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "ENA",
-    "VVV",
     "BICO",
-    "CNPY",
-    "FARTCOIN"
+    "FARTCOIN",
+    "VVV",
+    "NEAR"
   ],
-  "updated": "2027-01-02 05:01:53 KST"
+  "updated": "2027-01-02 06:01:59 KST"
 }
