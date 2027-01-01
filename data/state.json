@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "TRIA",
-    "OKB",
-    "HYPE",
     "TURBO",
-    "MINA"
+    "MINA",
+    "OKB",
+    "ZEC"
   ],
-  "updated": "2027-01-01 12:02:05 KST"
+  "updated": "2027-01-01 13:02:02 KST"
 }
