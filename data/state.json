@@ -2,10 +2,10 @@
   "exchange": "OKX",
   "top": [
     "BICO",
-    "HYPE",
-    "TRIA",
     "ENA",
-    "NEAR"
+    "NEAR",
+    "HYPE",
+    "SOL"
   ],
-  "updated": "2027-01-01 19:01:53 KST"
+  "updated": "2027-01-01 20:02:08 KST"
 }
