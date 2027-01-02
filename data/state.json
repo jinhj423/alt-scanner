@@ -1,11 +1,11 @@
 {
   "exchange": "OKX",
   "top": [
-    "FARTCOIN",
     "TURBO",
+    "PIEVERSE",
+    "FARTCOIN",
     "NEAR",
-    "BNB",
-    "BICO"
+    "SOL"
   ],
-  "updated": "2027-01-02 10:01:58 KST"
+  "updated": "2027-01-02 11:01:57 KST"
 }
